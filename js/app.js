@@ -727,24 +727,53 @@ function analyze(B, s) {
   const M = sheetModel(B, s);
   const styles = B.meta.styles;
   const segsByRow = [];
+  const end = x => x.m ? x.m[3] : x.c;
+  // kinds (right to left so 'next' is known)
+  for (const row of M.rows) for (let i = row.length - 1; i >= 0; i--) { const nx = row[i + 1]; row[i].k = kindOf(B, row[i], nx && nx.c - end(row[i]) <= 1 ? nx : null); }
+  // a column of symbols between the name and the value ("Tensão de saída | Vout | 3,3 | V"): the symbol belongs to the name,
+  // it is not a unit in front of the value. Recognised when the column repeats the pattern and units sit after the values.
+  const symCols = new Set();
+  {
+    const cand = new Map(), withUnit = new Map();
+    for (const row of M.rows) for (let i = 1; i + 1 < row.length; i++) {
+      const a = row[i - 1], c = row[i], v = row[i + 1], u = row[i + 2];
+      if (a.k !== 'txt' || c.k !== 'txt' || v.k === 'txt' || c.m || c.c - end(a) !== 1 || v.c - c.c !== 1) continue;
+      const t = String(textOf(B, c)).trim();
+      if (!t || t.length > 10 || /\s/.test(t)) continue;
+      cand.set(c.c, (cand.get(c.c) || 0) + 1);
+      if (u && u.k === 'txt' && u.c - end(v) === 1 && looksUnit(textOf(B, u))) withUnit.set(c.c, (withUnit.get(c.c) || 0) + 1);
+    }
+    for (const [col, n] of cand) if (n >= 4 && (withUnit.get(col) || 0) >= 2) symCols.add(col);
+  }
+  // a form whose names and values have an empty spacer column between them ("Queda fixa | (vazio) | 0,05 | V | nota"):
+  // the value still belongs to the name on its left. Recognised per name column, when the sheet repeats it.
+  const gapCols = new Set();
+  {
+    const cand = new Map();
+    for (const row of M.rows) if (row.length >= 2) {
+      const a = row[0], v = row[1];   // only the first cell of a row is a name; a note further right is not
+      const w = row[2];   // a single value per row (a unit or note may follow); a row of several values is a table
+      if (a.k === 'txt' && v.k !== 'txt' && !a.m && v.c - end(a) === 2 && !(w && w.k !== 'txt' && w.c - end(v) === 1) && String(textOf(B, a)).trim()) cand.set(a.c, (cand.get(a.c) || 0) + 1);
+    }
+    for (const [col, n] of cand) if (n >= 4) gapCols.add(col);
+  }
   for (const row of M.rows) {
-    // kinds (right to left so 'next' is known)
-    const end = x => x.m ? x.m[3] : x.c;
-    for (let i = row.length - 1; i >= 0; i--) { const nx = row[i + 1]; row[i].k = kindOf(B, row[i], nx && nx.c - end(row[i]) <= 1 ? nx : null); }
     const segs = []; let cur = null;
     for (let i = 0; i < row.length; i++) {
       const c = row[i], nx = row[i + 1], nx2 = row[i + 2];
       if (c.k === 'txt') {
         const txt = textOf(B, c);
         if (!String(txt).trim()) continue;   // a cell holding only spaces
-        const nextVal = nx && nx.k !== 'txt' && nx.c - end(c) <= 1;
+        const gapVal = nx && nx.k !== 'txt' && nx.c - end(c) === 2 && i === 0 && gapCols.has(c.c) && !c.m && !(nx2 && nx2.k !== 'txt' && nx2.c - end(nx) === 1);
+        const nextVal = nx && nx.k !== 'txt' && (nx.c - end(c) <= 1 || gapVal);
         const unitThenVal = nx && nx.k === 'txt' && nx.c - end(c) === 1 && textOf(B, nx).length <= 10 && (!c.m || looksUnit(textOf(B, nx))) && nx2 && nx2.k !== 'txt' && nx2.c - nx.c === 1;
         const asUnit = cur && !cur.textOnly && cur.vals.length && !cur.units.length && c.c - cur.c2 === 1 && txt.length <= 14 && !B.meta.styles[c.st].b && looksUnit(txt);
         if (asUnit) { cur.units.push(c); cur.c2 = c.c; continue; }
         if (nextVal || unitThenVal) {
-          cur = { label: c, vals: [], units: [], notes: [], texts: [], c1: c.c, c2: end(c), r: c.r };
+          cur = { label: c, vals: [], units: [], notes: [], texts: [], c1: c.c, c2: end(c) + (gapVal && !unitThenVal ? 1 : 0), r: c.r };
           segs.push(cur);
-          if (unitThenVal) { cur.units.push(nx); i++; cur.preUnit = true; }
+          if (unitThenVal && symCols.has(nx.c)) { const t = String(textOf(B, nx)).trim(); if (t !== '-') cur.sym = nx; cur.c2 = end(nx); i++; }
+          else if (unitThenVal) { cur.units.push(nx); i++; cur.preUnit = true; }
           continue;
         }
         const cst = B.meta.styles[c.st];
@@ -1725,7 +1754,7 @@ function renderItem(B, sg) {
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
   const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${esc(unit)}</span>` : '';
   const nh = notes ? `<small class="${notes.length > 110 ? 'clip' : ''}">${mathLab(notes)}</small>` : '';
-  return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
+  return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
 function renderTable(B, t) {
@@ -1785,7 +1814,25 @@ function renderTable(B, t) {
   const head = t.hdr.map(h => rowHtml(h, true)).join('');
   const more = t.rows.length > LIM + 4 ? `<button class="more" data-n="${t.rows.length}">${esc(T('showAll')(t.rows.length))}</button>` : '';
   const fixed = more ? body : body.replace(/<tr class="x" hidden/g, '<tr');
-  return `<div class="tblw"><table class="t">${head}${fixed}</table></div>${more}`;
+  return `<div class="tblw"><table class="t fit">${head}${fixed}</table></div>${more}`;
+}
+// sheet tables: each column takes the width of its widest entry instead of fixed minimums. Input boxes size to the
+// longest value of their column; long texts still wrap, but not below the shorter of their one-line width and a floor
+const fitCv = document.createElement('canvas').getContext('2d');
+const fitW = (el, s) => { fitCv.font = getComputedStyle(el).font; return fitCv.measureText(s).width; };
+function fitInput(el, w) { el.style.width = Math.ceil(Math.max(w, fitW(el, el.value || '00'), 30) + 6) + 'px'; }
+function fitTables(root) {
+  root.querySelectorAll('table.t.fit').forEach(tb => {
+    const inW = {}, ins = [...tb.querySelectorAll('td.in input')];
+    for (const el of ins) { const ci = el.closest('td').cellIndex; inW[ci] = Math.max(inW[ci] || 0, fitW(el, el.value || '00')); }
+    for (const el of ins) fitInput(el, inW[el.closest('td').cellIndex]);
+    if (tb.dataset.fit) return;
+    tb.dataset.fit = 1;
+    for (const r of tb.rows) for (const c of r.cells) {
+      const floor = c.colSpan > 1 ? 0 : c.classList.contains('txt') ? (c.cellIndex === 0 ? 110 : 120) : 0;
+      c.style.minWidth = floor ? Math.min(floor, Math.ceil(fitW(c, c.textContent) + 16 + (c.querySelector('.cmt') ? 22 : 0))) + 'px' : '0';
+    }
+  });
 }
 
 function renderGrid(B, s) {
@@ -1843,8 +1890,10 @@ function bindInputs(root) {
       const v = calc.B.consts.get(ref.c.id);
       el.value = ref.pfx ? editText(typeof v === 'number' ? +(v * pfxScale(ref, pfxCur(calc.B, ref))).toPrecision(12) : v, '') : editText(v, calc.B.meta.fmts[ref.c.nf]);
       el.select();
+      if (el.closest('table.t.fit')) fitInput(el, 0);
     };
-    el.onblur = () => commit(ref, el.value, el);
+    if (el.closest('table.t.fit')) el.oninput = () => fitInput(el, parseFloat(el.style.width) - 6 || 0);
+    el.onblur = () => { commit(ref, el.value, el); const w = el.closest('.tblw'); if (w && w.querySelector('table.t.fit')) fitTables(w); };
     el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
   });
 }
@@ -2065,6 +2114,7 @@ function fillRefs(B, root) {
 function refresh() {
   const B = calc.B;
   fillRefs(B, $('#sheetbody'));
+  fitTables($('#sheetbody'));
   alignUnits($('#sheetbody'));
   refreshKeys(B);
   refreshDev(B);

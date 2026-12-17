@@ -167,6 +167,7 @@ body.hasnav #view { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .sh + .it, .sec > .it:first-child { border-top: 0; }
 .it .lb { flex: 1; min-width: 0; font-size: 14px; }
 .it .lb small { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
+.it .lb .sym { color: var(--acc); font-size: 12px; white-space: nowrap; margin-left: 2px; }
 .it .lb small.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .it .vv { flex: none; max-width: 58%; text-align: right; display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; }
 .it .v { font-weight: 600; font-variant-numeric: tabular-nums; word-break: break-word; }
@@ -385,6 +386,11 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 table.t td.in.hp .pw { display: flex; align-items: center; gap: 4px; }
 table.t td.in.hp { min-width: 96px; }
 table.t td.in.hp input { width: 0; flex: 1 1 auto; min-width: 48px; }
+table.t.fit { min-width: 0; }
+table.t.fit th { min-width: 0; }
+table.t.fit td.in input { min-width: 0; }
+table.t.fit td.in select { width: auto; min-width: 0; }
+table.t.fit td.in.hp input { flex: none; min-width: 0; }
 table.t td.in.hp .pfx { flex: none; font-size: 11px; padding: 1px 4px; min-width: 30px; }
 
 /* home groups (spreadsheets / quick tools / pinouts & references) */

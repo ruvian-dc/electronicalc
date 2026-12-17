@@ -76,7 +76,7 @@ const T = k => STR[lang][k];
 const PALS = ['blue', 'indigo', 'cyan', 'teal', 'green', 'olive', 'amber', 'orange', 'brown', 'red', 'pink', 'magenta', 'purple', 'gray'];
 // "whole app" option: backgrounds, cards, lines, text and icon tiles all take the theme's hue
 const PAL_ACC = { blue: '#2F5597', indigo: '#3949AB', cyan: '#0288D1', teal: '#12808E', green: '#2E7D46', olive: '#66802A', amber: '#B07800', orange: '#C2571A', brown: '#795548', red: '#A8324A', pink: '#D81B60', magenta: '#9C27B0', purple: '#5E35B1', gray: '#4A5260' };
-const TINT_VARS = ['--bg', '--card', '--line', '--grid', '--chip', '--mute', '--fg', '--tile'];
+const TINT_VARS = ['--bg', '--card', '--line', '--grid', '--chip', '--mute', '--fg'];
 function hexHsl(hx) {
   const n = parseInt(hx.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
@@ -97,8 +97,8 @@ function tintApp(de, dark, black) {
   const [h, s0] = hexHsl(PAL_ACC[de.dataset.pal] || PAL_ACC.blue), S = Math.min(s0, 90) / 100;
   const c = (k, l) => hslHex(h, S * k * 100, l);
   const v = dark
-    ? { '--bg': black ? '#000000' : c(.35, 8), '--card': black ? c(.35, 6) : c(.32, 12.5), '--line': black ? c(.25, 13) : c(.25, 20), '--grid': black ? c(.22, 15) : c(.22, 22), '--chip': black ? c(.35, 13) : c(.35, 19), '--mute': c(.18, 66), '--fg': c(.2, 92), '--tile': c(.6, 40) }
-    : { '--bg': c(.45, 94), '--card': c(.5, 98.5), '--line': c(.3, 86), '--grid': c(.3, 88), '--chip': c(.55, 89), '--mute': c(.2, 42), '--fg': c(.35, 13), '--tile': PAL_ACC[de.dataset.pal] || PAL_ACC.blue };
+    ? { '--bg': black ? '#000000' : c(.35, 8), '--card': black ? c(.35, 6) : c(.32, 12.5), '--line': black ? c(.25, 13) : c(.25, 20), '--grid': black ? c(.22, 15) : c(.22, 22), '--chip': black ? c(.35, 13) : c(.35, 19), '--mute': c(.18, 66), '--fg': c(.2, 92) }
+    : { '--bg': c(.45, 94), '--card': c(.5, 98.5), '--line': c(.3, 86), '--grid': c(.3, 88), '--chip': c(.55, 89), '--mute': c(.2, 42), '--fg': c(.35, 13) };
   for (const k in v) de.style.setProperty(k, v[k]);
 }
 function applyTheme() {
@@ -172,6 +172,7 @@ function tintTree(root) {
   const els = root.querySelectorAll ? [root, ...root.querySelectorAll('[style]')] : [];
   for (const el of els) {
     if (!el.style || !el.getAttribute || !el.getAttribute('style')) continue;
+    if (!el.closest('#sheetbody') || el.closest('.ti, svg, .swc, .pc')) continue;   // spreadsheet content only; icons and colour codes keep their colours
     for (const pr of ['backgroundColor', 'color', 'borderColor']) { const v = tintRgb(el.style[pr]); if (v) el.style[pr] = v; }
   }
 }

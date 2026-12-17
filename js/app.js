@@ -6,15 +6,21 @@ const XL = window.XL, F = XL.F;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k)) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
 };
+// preferences also kept by the Android app itself; restored if the WebView storage lost them
+const KEEP = new Set(['theme', 'pal', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist']);
+try { if (window.AndroidApp && AndroidApp.kvGet) for (const k of KEEP) if (localStorage.getItem(k) === null) { const v = AndroidApp.kvGet(k); if (v) localStorage.setItem(k, v); } } catch (e) { }
 
 // ------------------------------------------------------------------ i18n
 const STR = {
   pt: {
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
-    lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', about: 'Sobre',
+    lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema',
+    palN: { blue: 'Azul', green: 'Verde', teal: 'Petróleo', purple: 'Roxo', orange: 'Laranja', red: 'Vinho', gray: 'Grafite' },
+    sgRecent: 'Buscas recentes', sgTry: 'Sugestões', sgMaybe: 'Talvez você procure', sgClear: 'Limpar buscas recentes',
+    collFav: 'Favoritos',
     showAll: n => `Mostrar todas as ${n} linhas`, addPt: 'Adicionar ponto', rmPt: 'Remover último ponto', showLess: 'Mostrar menos', aux: n => `Dados auxiliares (${n} blocos)`,
     loading: 'Carregando…', nothing: 'Nada encontrado.', contents: 'Sumário', font: 'Tamanho do texto',
     repSave: 'Salvar relatório (PDF)', repOpen: 'Abrir relatório salvo', repName: 'Nome do projeto', repNotes: 'Observações (opcional)', repNotesH: 'Observações', repGo: 'Gerar PDF', repSaveHint: 'Na tela seguinte, escolha “Salvar como PDF” como impressora.', repPrinting: 'Preparando o relatório…', repTitle: 'Relatório de projeto', repCalc: 'Calculadora', repFile: 'Planilha', repDate: 'Data', repApp: 'Gerado por', repStatus: 'Situação do projeto', repOk: 'Sem avisos: todos os resultados foram calculados e os valores escolhidos estão próximos dos calculados.', repNos: 'Sem solução', repDev: p => `Escolhido ${p} do calculado`, repLegend: 'Valores com fundo amarelo são os escolhidos (entradas); os demais foram calculados a partir deles.', repReopen: 'Reabrir este projeto', repReopenTxt: 'No ElectroniCalc, abra o menu ⋮ de qualquer calculadora, toque em “Abrir relatório salvo” e escolha este PDF.', repLink: 'Abrir este projeto no ElectroniCalc', repBad: 'Este PDF não é um relatório do ElectroniCalc, ou foi regravado por outro programa e perdeu os dados do projeto.', repAsk: (n, c, d) => `Abrir o projeto “${n}” (${c}, salvo em ${d})?\n\nOs valores atuais desta calculadora serão substituídos pelos do relatório.`, repLoaded: 'Projeto aberto', sheets: n => `${n} abas`, restored: 'Valores restaurados', invalid: 'Valor inválido', noEmpty: 'Este campo não pode ficar vazio', divZero: 'divisão por 0', undef: 'indefinido', devFar: p => `${p} do calculado`, devBar: n => n > 1 ? `${n} valores escolhidos fora do calculado` : '1 valor escolhido fora do calculado', devMax: p => `até ${p} fora do calculado`, devTab: 'Há valores escolhidos fora do calculado nesta aba', errBar: n => n > 1 ? `${n} resultados indefinidos` : '1 resultado indefinido', errLast: l => `último campo alterado: ${l}`, errSee: 'tocar para ver', errTab: 'Há resultados indefinidos nesta aba', nosBar: n => n > 1 ? `${n} resultados sem solução` : '1 resultado sem solução', nosHint: 'Leia o ⓘ do campo ou a aba “Como usar” e mude os parâmetros conforme as dicas', nosTab: 'Há resultados sem solução nesta aba', lastTag: 'último alterado', recent: 'Recentes', chooseDoc: 'Escolha o documento',
@@ -36,7 +42,10 @@ const STR = {
   en: {
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
-    lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', about: 'About',
+    lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour',
+    palN: { blue: 'Blue', green: 'Green', teal: 'Teal', purple: 'Purple', orange: 'Orange', red: 'Wine', gray: 'Graphite' },
+    sgRecent: 'Recent searches', sgTry: 'Suggestions', sgMaybe: 'Maybe you mean', sgClear: 'Clear recent searches',
+    collFav: 'Favourites',
     showAll: n => `Show all ${n} rows`, addPt: 'Add point', rmPt: 'Remove last point', showLess: 'Show less', aux: n => `Helper data (${n} blocks)`,
     loading: 'Loading…', nothing: 'Nothing found.', contents: 'Contents', font: 'Text size',
     repSave: 'Save report (PDF)', repOpen: 'Open saved report', repName: 'Project name', repNotes: 'Notes (optional)', repNotesH: 'Notes', repGo: 'Create PDF', repSaveHint: 'On the next screen, choose “Save as PDF” as the printer.', repPrinting: 'Preparing the report…', repTitle: 'Design report', repCalc: 'Calculator', repFile: 'Spreadsheet', repDate: 'Date', repApp: 'Made with', repStatus: 'Design status', repOk: 'No warnings: every result was calculated and the chosen values are close to the calculated ones.', repNos: 'No solution', repDev: p => `Chosen ${p} from calculated`, repLegend: 'Values on a yellow background are the chosen ones (inputs); the rest were calculated from them.', repReopen: 'Reopen this project', repReopenTxt: 'In ElectroniCalc, open the ⋮ menu of any calculator, tap “Open saved report” and pick this PDF.', repLink: 'Open this project in ElectroniCalc', repBad: 'This PDF is not an ElectroniCalc report, or another program re-saved it and the project data was lost.', repAsk: (n, c, d) => `Open the project “${n}” (${c}, saved on ${d})?\n\nThe current values of this calculator will be replaced by the report’s.`, repLoaded: 'Project opened', sheets: n => `${n} tabs`, restored: 'Values reset', invalid: 'Invalid value', noEmpty: 'This field cannot be left empty', divZero: 'division by 0', undef: 'undefined', devFar: p => `${p} from calculated`, devBar: n => n > 1 ? `${n} chosen values far from calculated` : '1 chosen value far from calculated', devMax: p => `up to ${p} off calculated`, devTab: 'This tab has chosen values far from calculated', errBar: n => n > 1 ? `${n} undefined results` : '1 undefined result', errLast: l => `last field changed: ${l}`, errSee: 'tap to see', errTab: 'This tab has undefined results', nosBar: n => n > 1 ? `${n} results with no solution` : '1 result with no solution', nosHint: 'Read the field’s ⓘ or the “How to use” tab and change the parameters as the tips say', nosTab: 'This tab has results with no solution', lastTag: 'last changed', recent: 'Recent', chooseDoc: 'Choose the document',
@@ -64,11 +73,21 @@ let lang = LS.get('lang', (navigator.language || 'pt').toLowerCase().startsWith(
 const T = k => STR[lang][k];
 
 // ------------------------------------------------------------------ theme
+const PALS = ['blue', 'green', 'teal', 'purple', 'orange', 'red', 'gray'];
 function applyTheme() {
-  const t = LS.get('theme', 'auto');
-  const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', dark);
-  document.documentElement.style.setProperty('--dfs', LS.get('dfs', 17) + 'px');
+  const t = LS.get('theme', 'auto'), de = document.documentElement;
+  const dark = t === 'dark' || t === 'black' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  de.classList.toggle('dark', dark);
+  de.classList.toggle('black', t === 'black');
+  const pal = LS.get('pal', 'blue');
+  de.dataset.pal = PALS.includes(pal) ? pal : 'blue';
+  de.style.setProperty('--dfs', LS.get('dfs', 17) + 'px');
+  // system bars (Android) and the browser/PWA chrome follow the bar colour
+  const bar = getComputedStyle(de).getPropertyValue('--bar').trim();
+  if (bar) {
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bar;
+    try { window.AndroidApp.setBarColor(bar, getComputedStyle(de).getPropertyValue('--bg').trim()); } catch (e) { }
+  }
 }
 applyTheme();
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -138,6 +157,7 @@ const IC = {
   open: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2zM14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3z',
   lang: 'M12.9 15.1 10.3 12.6v-.1A17.5 17.5 0 0 0 14 6h3V4h-7V2H8v2H1v2h11.2A15.7 15.7 0 0 1 9 11.4 15.6 15.6 0 0 1 6.7 8h-2a17.6 17.6 0 0 0 3 4.5L2.6 17.6 4 19l5-5 3.1 3.1zM18.5 10h-2L12 22h2l1.1-3h4.8l1.1 3h2zm-2.6 7 1.6-4.3 1.6 4.3z',
   moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
+  pal: 'M12 3a9 9 0 0 0 0 18c.8 0 1.5-.7 1.5-1.5 0-.4-.1-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',
   info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z',
   trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z',
   edit: 'M3 17.3V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z',
@@ -349,13 +369,61 @@ function ago(ts) {
   const h = Math.round(m / 60); if (h < 24) return T('hAgo')(h);
   const d = Math.round(h / 24); return T('dAgo')(d);
 }
+const normQ = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// text a search looks into for each item
+function hayOf(it) { const C = window.CATALOG; return normQ(it.pt + ' ' + it.en + ' ' + ICONS.ABBR[it.id] + ' ' + (C.cats[it.cat] || []).join(' ') + ' ' + (it.kw || '')); }
+function saveQ(q) {
+  q = String(q || '').trim(); if (q.length < 2) return;
+  const h = LS.get('qHist', []).filter(x => normQ(x) !== normQ(q)); h.unshift(q); LS.set('qHist', h.slice(0, 8));
+}
+// suggested searches: only the ones that find something
+const SG_TRY = { pt: ['Transformador', 'LDO', 'Resistor', 'Filtro', '555', 'Indutor', 'Op-amp', 'PIC', 'Cabo', 'Dissipador', 'USB', 'Bateria'],
+  en: ['Transformer', 'LDO', 'Resistor', 'Filter', '555', 'Inductor', 'Op-amp', 'PIC', 'Cable', 'Heatsink', 'USB', 'Battery'] };
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[b.length];
+}
+// "maybe you mean": catalogue words close to the typed one (typos)
+function didYouMean(q) {
+  const nq = normQ(q).trim(); if (nq.length < 3) return [];
+  const seen = new Map();
+  for (const it of window.CATALOG.items) for (const w of (it[lang] + ' ' + (it.kw || '')).split(/[^\p{L}\p{N}+-]+/u)) {
+    const nw = normQ(w); if (nw.length < 3 || seen.has(nw)) continue;
+    const d = Math.min(lev(nq, nw), nw.length > nq.length ? lev(nq, nw.slice(0, nq.length)) + 0.5 : 9);
+    if (d <= Math.max(1, Math.floor(nq.length / 4))) seen.set(nw, { w, d });
+  }
+  return [...seen.values()].sort((x, y) => x.d - y.d).slice(0, 6).map(x => x.w);
+}
+function hiQ(txt, q) {
+  const n = normQ(txt), k = n.indexOf(normQ(q).trim());
+  if (!q.trim() || k < 0) return esc(txt);
+  const L = q.trim().length; return esc(txt.slice(0, k)) + '<b>' + esc(txt.slice(k, k + L)) + '</b>' + esc(txt.slice(k + L));
+}
+function suggHtml(q) {
+  const C = window.CATALOG;
+  if (!q.trim()) {
+    const rec = LS.get('qHist', []);
+    const tryq = SG_TRY[lang].filter(t => C.items.some(i => hayOf(i).includes(normQ(t))));
+    let h = '';
+    if (rec.length) h += `<div class="sgh"><span>${esc(T('sgRecent'))}</span><button class="sgx" data-a="clr" aria-label="${esc(T('sgClear'))}">${icon(IC.trash)}</button></div><div class="chips">${rec.map(r => `<button class="chip" data-q="${esc(r)}">${icon(IC.hist)}${esc(r)}</button>`).join('')}</div>`;
+    h += `<div class="sgh"><span>${esc(T('sgTry'))}</span></div><div class="chips">${tryq.map(r => `<button class="chip" data-q="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
+    return h;
+  }
+  const nq = normQ(q).trim();
+  const sc = it => { const n = normQ(it[lang]); return n.startsWith(nq) ? 0 : new RegExp('(^|[^a-z0-9])' + nq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 1 : n.includes(nq) ? 2 : normQ(ICONS.ABBR[it.id]).includes(nq) ? 3 : hayOf(it).includes(nq) ? 4 : 9; };
+  const hits = C.items.map(it => [sc(it), it]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0] || x[1][lang].localeCompare(y[1][lang])).slice(0, 6);
+  if (!hits.length) return '';
+  return `<div class="sgl">${hits.map(([, it]) => `<button class="sgi" data-id="${it.id}"><span class="ti sm" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}</span><span class="tx"><span class="nm">${hiQ(it[lang], q)}</span><span class="sb">${esc(catName(it.cat))}</span></span></button>`).join('')}</div>`;
+}
 function showHome() {
   current = null; calc = null;
   setBar(T('app'), '', false, []);
   const C = window.CATALOG;
   const q = (showHome.q || '').trim();
-  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  let html = `<div class="search">${icon(IC.search)}<input id="q" type="search" placeholder="${esc(T('search'))}" value="${esc(showHome.q || '')}" autocomplete="off"></div>`;
+  const chev = icon(IC.chev);
+  let html = `<div class="search">${icon(IC.search)}<input id="q" type="search" enterkeyhint="search" placeholder="${esc(T('search'))}" value="${esc(showHome.q || '')}" autocomplete="off"></div><div class="sugg" id="sugg" hidden></div>`;
   if (!q) {
     const last = STORE.hist().find(e => e.k === 'c');
     if (last) {
@@ -365,34 +433,62 @@ function showHome() {
       html += `<button class="cont" data-id="${it.id}"><span class="ti" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}</span><span class="tx"><small>${esc(T('continue'))}</small><b>${esc(it[lang])}</b><span>${esc(sn || catName(it.cat))} · ${esc(ago(last.ts))}</span></span><span class="go">›</span></button>`;
     }
     const favs = STORE.fav().map(itemOf).filter(Boolean);
-    if (favs.length) html += `<div class="cat"><span>${esc(T('favs'))}</span></div><div class="strip">${favs.map(tile).join('')}</div>`;
+    const fshut = LS.get('favShut', false);
+    if (favs.length) html += `<button class="cat tg fav${fshut ? ' shut' : ''}" data-f="1"><span>${esc(T('favs'))}</span><small>${favs.length}</small>${chev}</button><div class="strip"${fshut ? ' hidden' : ''}>${favs.map(tile).join('')}</div>`;
   }
   let n = 0;
   const groups = TL ? TL.GROUPS.map(g => ({ ...g, cats: g.cats || SHEET_CATS })) : [{ k: 'calc', cats: Object.keys(C.cats) }];
-  const closed = new Set(LS.get('grpClosed', []));
+  const closed = new Set(LS.get('grpClosed', [])), cclosed = new Set(LS.get('catClosed', []));
+  const nq = normQ(q);
   for (const g of groups) {
     let gh = '', gn = 0;
     for (const cat of g.cats) {
-      const items = C.items.filter(i => i.cat === cat && (!q || norm(i.pt + ' ' + i.en + ' ' + ICONS.ABBR[i.id] + ' ' + C.cats[cat].join(' ') + ' ' + (i.kw || '')).includes(norm(q))));
+      const items = C.items.filter(i => i.cat === cat && (!q || hayOf(i).includes(nq)));
       if (!items.length) continue;
       gn += items.length;
-      gh += `<div class="cat"><span>${esc(catName(cat))}</span><small>${items.length}</small></div><div class="tiles">${items.map(tile).join('')}</div>`;
+      const cs = !q && cclosed.has(cat);
+      gh += `<button class="cat tg${cs ? ' shut' : ''}" data-c="${esc(cat)}"><span>${esc(catName(cat))}</span><small>${items.length}</small>${chev}</button><div class="tiles"${cs ? ' hidden' : ''}>${items.map(tile).join('')}</div>`;
     }
     if (!gn) continue;
     n += gn;
     const shut = !q && closed.has(g.k);
-    html += groups.length > 1 ? `<section class="grp${shut ? ' shut' : ''}" data-g="${g.k}"><button class="grph"><span>${esc(g[lang])}</span><small>${gn}</small>${icon(IC.chev)}</button><div class="grpb">${gh}</div></section>` : gh;
+    html += groups.length > 1 ? `<section class="grp${shut ? ' shut' : ''}" data-g="${g.k}"><button class="grph"><span>${esc(g[lang])}</span><small>${gn}</small>${chev}</button><div class="grpb">${gh}</div></section>` : gh;
   }
-  if (!n) html += `<div class="empty">${esc(T('nothing'))}</div>`;
+  if (!n) {
+    const dm = didYouMean(q);
+    html += `<div class="empty">${esc(T('nothing'))}</div>` + (dm.length ? `<div class="sgh c"><span>${esc(T('sgMaybe'))}</span></div><div class="chips c">${dm.map(w => `<button class="chip" data-q="${esc(w)}">${esc(w)}</button>`).join('')}</div>` : '');
+  }
   view.innerHTML = html;
+  // open/closed state of the groups, the categories and the favourites, kept across launches
   view.querySelectorAll('.grph').forEach(b => b.onclick = () => {
     const sec = b.parentElement, k = sec.dataset.g, c = new Set(LS.get('grpClosed', []));
     const shut = !sec.classList.contains('shut'); sec.classList.toggle('shut', shut);
     if (shut) c.add(k); else c.delete(k); LS.set('grpClosed', [...c]);
   });
-  const qi = $('#q');
+  view.querySelectorAll('.cat.tg').forEach(b => b.onclick = () => {
+    if (q && !b.dataset.f) return;   // search results are always open
+    const shut = !b.classList.contains('shut'); b.classList.toggle('shut', shut);
+    const body = b.nextElementSibling; if (body) body.hidden = shut;
+    if (b.dataset.f) { LS.set('favShut', shut); return; }
+    const c = new Set(LS.get('catClosed', [])); if (shut) c.add(b.dataset.c); else c.delete(b.dataset.c); LS.set('catClosed', [...c]);
+  });
+  const qi = $('#q'), sg = $('#sugg');
+  const setQ = v => { showHome.q = v; showHome(); const q2 = $('#q'); q2.focus(); q2.setSelectionRange(v.length, v.length); };
+  const fillSugg = () => {
+    sg.innerHTML = suggHtml(showHome.q || ''); sg.hidden = !sg.innerHTML;
+    sg.querySelectorAll('[data-q]').forEach(c => c.onclick = () => { saveQ(c.dataset.q); setQ(c.dataset.q); });
+    const x = sg.querySelector('[data-a=clr]'); if (x) x.onclick = () => { LS.set('qHist', []); fillSugg(); qi.focus(); };
+    bindTiles(sg); sg.querySelectorAll('[data-id]').forEach(el => el.addEventListener('click', () => saveQ(showHome.q)));
+  };
+  let hideT = 0;
+  qi.onfocus = () => { clearTimeout(hideT); fillSugg(); };
+  qi.onblur = () => { hideT = setTimeout(() => { if (document.activeElement !== qi && sg.isConnected) sg.hidden = true; }, 250); };
+  sg.addEventListener('pointerdown', () => clearTimeout(hideT));
   qi.oninput = () => { showHome.q = qi.value; const pos = qi.selectionStart; showHome(); const q2 = $('#q'); q2.focus(); q2.setSelectionRange(pos, pos); };
+  qi.onkeydown = e => { if (e.key === 'Enter') { saveQ(qi.value); qi.blur(); } };
+  view.querySelectorAll('.chips.c [data-q]').forEach(c => c.onclick = () => setQ(c.dataset.q));
   bindTiles(view);
+  if (q) view.querySelectorAll('.grpb [data-id]').forEach(el => el.addEventListener('click', () => saveQ(q)));
 }
 function showFav() {
   calc = null;
@@ -423,7 +519,9 @@ function showSet() {
   const seg = (name, opts, cur) => `<div class="seg" data-n="${name}">${opts.map(([k, l]) => `<button data-v="${k}" class="${k === cur ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
   view.innerHTML = `
     <div class="sec set"><div class="srow">${icon(IC.lang)}<span>${esc(T('lang'))}</span></div>${seg('lang', [['pt', 'Português'], ['en', 'English']], lang)}</div>
-    <div class="sec set"><div class="srow">${icon(IC.moon)}<span>${esc(T('theme'))}</span></div>${seg('theme', [['auto', T('auto')], ['light', T('light')], ['dark', T('dark')]], th)}</div>
+    <div class="sec set"><div class="srow">${icon(IC.moon)}<span>${esc(T('theme'))}</span></div>${seg('theme', [['auto', T('auto')], ['light', T('light')], ['dark', T('dark')], ['black', T('black')]], th)}</div>
+    <div class="sec set"><div class="srow">${icon(IC.pal)}<span>${esc(T('accent'))}</span><b>${esc(T('palN')[LS.get('pal', 'blue')] || '')}</b></div>
+      <div class="pals">${PALS.map(k => `<button data-p="${k}" class="pal${k === LS.get('pal', 'blue') ? ' on' : ''}" aria-label="${esc(T('palN')[k])}"><i data-pal="${k}"></i><span>${esc(T('palN')[k])}</span></button>`).join('')}</div></div>
     <div class="sec set"><div class="srow">${icon(IC.textup)}<span>${esc(T('font'))}</span><b id="fsv">${LS.get('dfs', 17)}</b></div>
       <div class="fsr"><span style="font-size:13px">A</span><input type="range" min="13" max="26" id="fs" value="${LS.get('dfs', 17)}"><span style="font-size:22px">A</span></div>
       <div class="fsp" id="fsp">${esc(T('fontPrev'))}</div></div>
@@ -436,6 +534,7 @@ function showSet() {
     else { LS.set('theme', v); applyTheme(); }
     showSet();
   });
+  view.querySelectorAll('.pals button').forEach(b => b.onclick = () => { LS.set('pal', b.dataset.p); applyTheme(); showSet(); });
   const r = $('#fs');
   const setFs = v => { LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); $('#fsv').textContent = v; };
   r.oninput = () => setFs(+r.value);

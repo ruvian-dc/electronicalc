@@ -1,0 +1,2344 @@
+/* app.js — navegação, renderização das abas como formulário de celular, entradas, gráficos e derivações */
+'use strict';
+(function () {
+const $ = (s, el) => (el || document).querySelector(s);
+const XL = window.XL, F = XL.F;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
+};
+
+// ------------------------------------------------------------------ i18n
+const STR = {
+  pt: {
+    app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
+    resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
+    lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', about: 'Sobre',
+    showAll: n => `Mostrar todas as ${n} linhas`, addPt: 'Adicionar ponto', rmPt: 'Remover último ponto', showLess: 'Mostrar menos', aux: n => `Dados auxiliares (${n} blocos)`,
+    loading: 'Carregando…', nothing: 'Nada encontrado.', contents: 'Sumário', font: 'Tamanho do texto',
+    repSave: 'Salvar relatório (PDF)', repOpen: 'Abrir relatório salvo', repName: 'Nome do projeto', repNotes: 'Observações (opcional)', repNotesH: 'Observações', repGo: 'Gerar PDF', repSaveHint: 'Na tela seguinte, escolha “Salvar como PDF” como impressora.', repPrinting: 'Preparando o relatório…', repTitle: 'Relatório de projeto', repCalc: 'Calculadora', repFile: 'Planilha', repDate: 'Data', repApp: 'Gerado por', repStatus: 'Situação do projeto', repOk: 'Sem avisos: todos os resultados foram calculados e os valores escolhidos estão próximos dos calculados.', repNos: 'Sem solução', repDev: p => `Escolhido ${p} do calculado`, repLegend: 'Valores com fundo amarelo são os escolhidos (entradas); os demais foram calculados a partir deles.', repReopen: 'Reabrir este projeto', repReopenTxt: 'No ElectroniCalc, abra o menu ⋮ de qualquer calculadora, toque em “Abrir relatório salvo” e escolha este PDF.', repLink: 'Abrir este projeto no ElectroniCalc', repBad: 'Este PDF não é um relatório do ElectroniCalc, ou foi regravado por outro programa e perdeu os dados do projeto.', repAsk: (n, c, d) => `Abrir o projeto “${n}” (${c}, salvo em ${d})?\n\nOs valores atuais desta calculadora serão substituídos pelos do relatório.`, repLoaded: 'Projeto aberto', sheets: n => `${n} abas`, restored: 'Valores restaurados', invalid: 'Valor inválido', noEmpty: 'Este campo não pode ficar vazio', divZero: 'divisão por 0', undef: 'indefinido', devFar: p => `${p} do calculado`, devBar: n => n > 1 ? `${n} valores escolhidos fora do calculado` : '1 valor escolhido fora do calculado', devMax: p => `até ${p} fora do calculado`, devTab: 'Há valores escolhidos fora do calculado nesta aba', errBar: n => n > 1 ? `${n} resultados indefinidos` : '1 resultado indefinido', errLast: l => `último campo alterado: ${l}`, errSee: 'tocar para ver', errTab: 'Há resultados indefinidos nesta aba', nosBar: n => n > 1 ? `${n} resultados sem solução` : '1 resultado sem solução', nosHint: 'Leia o ⓘ do campo ou a aba “Como usar” e mude os parâmetros conforme as dicas', nosTab: 'Há resultados sem solução nesta aba', lastTag: 'último alterado', recent: 'Recentes', chooseDoc: 'Escolha o documento',
+    aboutTxt: 'Calculadoras geradas a partir das planilhas do Excel: as mesmas fórmulas, recalculadas no aparelho. Toque nos campos amarelos para editar. Aceita sufixos p, n, µ/u, m, k, M, G (ex.: 4,7k). Nos capacitores, indutores e resistores, toque na unidade (µF, mH, kΩ…) para trocar o submúltiplo em que o número é mostrado e digitado. As ferramentas rápidas, pinagens e tabelas de referência funcionam sem internet; toque num resultado para copiá-lo.',
+    tipEdit: 'Campos amarelos são editáveis', pfxTip: 'Toque para trocar o submúltiplo',
+    home: 'Início', favs: 'Favoritos', settings: 'Ajustes', more: 'Mais opções', open: 'Abrir', fav: 'Favoritar', unfav: 'Remover dos favoritos',
+    favAdded: 'Adicionado aos favoritos', favRemoved: 'Removido dos favoritos', pinHome: 'Adicionar à tela inicial', pinNo: 'Disponível no app Android 8+',
+    continue: 'Continuar', now: 'agora', minAgo: n => `há ${n} min`, hAgo: n => `há ${n} h`, dAgo: n => `há ${n} d`,
+    noFav: 'Nenhum favorito ainda', favHint: 'Toque na ★ dentro de uma calculadora ou segure o ícone dela na tela inicial.', favHint2: 'Segure um ícone para mais opções.',
+    noRec: 'Nada aberto ainda', clearHist: 'Limpar histórico', clearHistQ: 'Apagar o histórico de calculadoras e derivações abertas?',
+    resetAll: 'Restaurar entradas de todas as calculadoras', resetAllQ: 'Restaurar todas as entradas de todas as calculadoras para os padrões das planilhas?',
+    fontPrev: 'Tamanho do texto nas derivações: V = I·R', done: 'Feito', viewGrid: 'Ver como planilha', viewForm: 'Ver como formulário',
+    keysReset: 'Destaques automáticos', pinKey: 'Fixar nos destaques', unpinKey: 'Remover dos destaques', keyAdded: 'Fixado nos destaques', keyRemoved: 'Removido dos destaques',
+    copy: 'Copiar valor', copied: 'Copiado', keyHint: 'Toque num resultado para fixá-lo aqui', inputs: 'Entradas', results: 'Resultados',
+    keysEdit: 'Editar destaques', keysClear: 'Remover todos os destaques', keysAuto: 'Restaurar destaques automáticos', keysEmpty: 'Nenhum destaque fixado.',
+    keysCleared: 'Destaques removidos', goTo: 'Ir para o resultado', collapseAll: 'Recolher todas as seções', expandAll: 'Expandir todas as seções',
+    series: 'Série dos valores comerciais', seriesSet: s => `Série ${s} aplicada`, step: 'Passo', tip: 'Dica',
+  },
+  en: {
+    app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
+    resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
+    lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', about: 'About',
+    showAll: n => `Show all ${n} rows`, addPt: 'Add point', rmPt: 'Remove last point', showLess: 'Show less', aux: n => `Helper data (${n} blocks)`,
+    loading: 'Loading…', nothing: 'Nothing found.', contents: 'Contents', font: 'Text size',
+    repSave: 'Save report (PDF)', repOpen: 'Open saved report', repName: 'Project name', repNotes: 'Notes (optional)', repNotesH: 'Notes', repGo: 'Create PDF', repSaveHint: 'On the next screen, choose “Save as PDF” as the printer.', repPrinting: 'Preparing the report…', repTitle: 'Design report', repCalc: 'Calculator', repFile: 'Spreadsheet', repDate: 'Date', repApp: 'Made with', repStatus: 'Design status', repOk: 'No warnings: every result was calculated and the chosen values are close to the calculated ones.', repNos: 'No solution', repDev: p => `Chosen ${p} from calculated`, repLegend: 'Values on a yellow background are the chosen ones (inputs); the rest were calculated from them.', repReopen: 'Reopen this project', repReopenTxt: 'In ElectroniCalc, open the ⋮ menu of any calculator, tap “Open saved report” and pick this PDF.', repLink: 'Open this project in ElectroniCalc', repBad: 'This PDF is not an ElectroniCalc report, or another program re-saved it and the project data was lost.', repAsk: (n, c, d) => `Open the project “${n}” (${c}, saved on ${d})?\n\nThe current values of this calculator will be replaced by the report’s.`, repLoaded: 'Project opened', sheets: n => `${n} tabs`, restored: 'Values reset', invalid: 'Invalid value', noEmpty: 'This field cannot be left empty', divZero: 'division by 0', undef: 'undefined', devFar: p => `${p} from calculated`, devBar: n => n > 1 ? `${n} chosen values far from calculated` : '1 chosen value far from calculated', devMax: p => `up to ${p} off calculated`, devTab: 'This tab has chosen values far from calculated', errBar: n => n > 1 ? `${n} undefined results` : '1 undefined result', errLast: l => `last field changed: ${l}`, errSee: 'tap to see', errTab: 'This tab has undefined results', nosBar: n => n > 1 ? `${n} results with no solution` : '1 result with no solution', nosHint: 'Read the field’s ⓘ or the “How to use” tab and change the parameters as the tips say', nosTab: 'This tab has results with no solution', lastTag: 'last changed', recent: 'Recent', chooseDoc: 'Choose the document',
+    aboutTxt: 'Calculators generated from the Excel workbooks: the same formulas, recalculated on the device. Tap the yellow fields to edit. Accepts the suffixes p, n, µ/u, m, k, M, G (e.g. 4.7k). On capacitors, inductors and resistors, tap the unit (µF, mH, kΩ…) to change the submultiple the number is shown and typed in. The quick tools, pinouts and reference tables work offline; tap a result to copy it.',
+    tipEdit: 'Yellow fields are editable', pfxTip: 'Tap to change the submultiple',
+    home: 'Home', favs: 'Favorites', settings: 'Settings', more: 'More options', open: 'Open', fav: 'Add to favorites', unfav: 'Remove from favorites',
+    favAdded: 'Added to favorites', favRemoved: 'Removed from favorites', pinHome: 'Add to home screen', pinNo: 'Available in the Android 8+ app',
+    continue: 'Continue', now: 'now', minAgo: n => `${n} min ago`, hAgo: n => `${n} h ago`, dAgo: n => `${n} d ago`,
+    noFav: 'No favorites yet', favHint: 'Tap the ★ inside a calculator, or long-press its icon on the home screen.', favHint2: 'Long-press an icon for more options.',
+    noRec: 'Nothing opened yet', clearHist: 'Clear history', clearHistQ: 'Clear the history of opened calculators and derivations?',
+    resetAll: 'Reset inputs of every calculator', resetAllQ: 'Reset every input of every calculator to the spreadsheet defaults?',
+    fontPrev: 'Derivation text size: V = I·R', done: 'Done', viewGrid: 'View as sheet', viewForm: 'View as form',
+    keysReset: 'Automatic highlights', pinKey: 'Pin to highlights', unpinKey: 'Remove from highlights', keyAdded: 'Pinned to highlights', keyRemoved: 'Removed from highlights',
+    copy: 'Copy value', copied: 'Copied', keyHint: 'Tap a result to pin it here', inputs: 'Inputs', results: 'Results',
+    keysEdit: 'Edit highlights', keysClear: 'Remove all highlights', keysAuto: 'Restore automatic highlights', keysEmpty: 'No highlights pinned.',
+    keysCleared: 'Highlights removed', goTo: 'Go to result', collapseAll: 'Collapse all sections', expandAll: 'Expand all sections',
+    series: 'Commercial value series', seriesSet: s => `${s} series applied`, step: 'Step', tip: 'Tip',
+  },
+};
+// quick tools (tools.js): their categories and items join the catalogue; the spreadsheets keep their own categories
+const TL = window.TOOLS || null;
+const SHEET_CATS = Object.keys(window.CATALOG.cats);
+if (TL) { Object.assign(window.CATALOG.cats, TL.CATS); window.CATALOG.items.push(...TL.ITEMS); ICONS.extend(TL); }
+let lang = LS.get('lang', (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+const T = k => STR[lang][k];
+
+// ------------------------------------------------------------------ theme
+function applyTheme() {
+  const t = LS.get('theme', 'auto');
+  const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.style.setProperty('--dfs', LS.get('dfs', 17) + 'px');
+}
+applyTheme();
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+
+// ------------------------------------------------------------------ script loading
+const loaded = {};
+function loadScript(src) {
+  if (loaded[src]) return loaded[src];
+  return loaded[src] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res;
+    s.onerror = () => { delete loaded[src]; rej(new Error('load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+const regs = {};
+window.APP = { register(meta, mk, order, cached) { regs[meta.id + '_' + meta.lang] = { meta, mk, order, cached }; } };
+const docs = {};
+window.DERIV = { register(key, title, toc, body) { docs[key] = { title, toc, body }; } };
+const books = {};
+async function getBook(id, L) {
+  const key = id + '_' + L;
+  if (books[key]) return books[key];
+  await loadScript('data/' + key + '.js');
+  const r = regs[key];
+  const B = new XL.Book(r.meta, r.mk, r.order, r.cached);
+  B.key = key; B.id = id; B.lang = L; B.file = r.file || '';
+  // the pictures of the workbook (circuit diagrams) get a tab of their own
+  if ((r.meta.images || []).length && !B.meta.sheets.some(x => x.virt))
+    B.meta.sheets.push({ name: L === 'pt' ? 'Circuito' : 'Circuit', state: 'visible', virt: 'img', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // restore saved inputs
+  const extra = LS.get('rows_' + key, {});
+  for (const t of B.growTables()) if (extra[t.s + ':' + t.L]) B.setRows(t, extra[t.s + ':' + t.L]);
+  const saved = LS.get('in_' + key, {});
+  for (const k in saved) if (B.base.has(+k) && !((saved[k] === null || saved[k] === '') && B.base.get(+k) != null)) B.set(+k, saved[k]);
+  applySeries(B);
+  B.calc();
+  books[key] = B;
+  return B;
+}
+
+// ------------------------------------------------------------------ chrome
+const view = $('#view'), tabs = $('#tabs'), nav = $('#nav');
+function setBar(t1, t2, back, acts) {
+  $('#t1').textContent = t1; $('#t2').textContent = t2 || '';
+  $('#back').hidden = !back;
+  const a = $('#acts'); a.innerHTML = '';
+  for (const x of acts || []) a.appendChild(x);
+}
+$('#back').onclick = () => appBack();
+function icon(path) { return `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>`; }
+const IC = {
+  book: 'M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z',
+  reset: 'M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z',
+  grid: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',
+  form: 'M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z',
+  search: 'M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z',
+  toc: 'M3 5h18v2H3zm0 6h12v2H3zm0 6h18v2H3z',
+  textup: 'M9 4v3h5v12h3V7h5V4zM3 12h3v7h3v-7h3V9H3z',
+  home: 'M12 3 2 12h3v8h5v-6h4v6h5v-8h3z',
+  star: 'M12 17.3 18.2 21l-1.6-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.5 14l-1.7 7z',
+  starO: 'M22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.5 14l-1.7 7L12 17.3 18.2 21l-1.6-7L22 9.2zM12 15.4l-3.8 2.3 1-4.3-3.3-2.9 4.4-.4L12 6.1l1.7 4 4.4.4-3.3 2.9 1 4.3z',
+  hist: 'M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z',
+  gear: 'M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.4 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.7h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
+  more: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  pin: 'M16 3v2h-1v6l2 3v2h-4v5l-1 1-1-1v-5H7v-2l2-3V5H8V3z',
+  addHome: 'M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10zm-4-11h-2v3H8v2h3v3h2v-3h3v-2h-3z',
+  open: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2zM14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3z',
+  lang: 'M12.9 15.1 10.3 12.6v-.1A17.5 17.5 0 0 0 14 6h3V4h-7V2H8v2H1v2h11.2A15.7 15.7 0 0 1 9 11.4 15.6 15.6 0 0 1 6.7 8h-2a17.6 17.6 0 0 0 3 4.5L2.6 17.6 4 19l5-5 3.1 3.1zM18.5 10h-2L12 22h2l1.1-3h4.8l1.1 3h2zm-2.6 7 1.6-4.3 1.6 4.3z',
+  moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
+  info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z',
+  trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z',
+  edit: 'M3 17.3V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z',
+  close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z',
+  chev: 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z',
+  bulb: 'M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm2.9 11.1-.9.6V16h-4v-2.3l-.9-.6a5 5 0 1 1 5.8 0z',
+  doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm2 18H6V4h7v5h5zM8 12h8v2H8zm0 4h8v2H8z',
+  folder: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z',
+  copy: 'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z',
+};
+function iconBtn(path, label, fn, cls) { const b = document.createElement('button'); b.className = 'ic' + (cls ? ' ' + cls : ''); b.innerHTML = icon(path); b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 1900); }
+function openSheet(html, bind) {
+  const s = $('#sheet'), bg = $('#sheet-bg');
+  if (openSheet.open) { s.innerHTML = html; if (bind) bind(s); return; }
+  s.innerHTML = '<div class="grab"></div>' + html; s.hidden = false; bg.hidden = false;
+  requestAnimationFrame(() => { s.classList.add('up'); bg.classList.add('up'); });
+  bg.onclick = () => closeSheet();
+  if (bind) bind(s);
+  history.pushState({ sheet: 1, d: depth() }, '');
+  openSheet.open = true;
+}
+function hideSheet() { const s = $('#sheet'), bg = $('#sheet-bg'); s.classList.remove('up'); bg.classList.remove('up'); s.hidden = true; bg.hidden = true; openSheet.open = false; }
+function closeSheet(fromPop) {
+  if (!openSheet.open) return;
+  hideSheet();
+  if (fromPop !== true) history.back();
+}
+// runs fn after the sheet's history entry is gone (so a navigation doesn't land on top of it)
+function afterSheet(fn) { if (!openSheet.open) return fn(); hideSheet(); closeSheet.after = fn; history.back(); }
+
+// ------------------------------------------------------------------ store: favourites, history
+const STORE = {
+  fav() { return LS.get('fav', []); },
+  isFav(id) { return STORE.fav().includes(id); },
+  toggleFav(id) { let f = STORE.fav(); const on = !f.includes(id); f = on ? [...f, id] : f.filter(x => x !== id); LS.set('fav', f); syncShortcuts(); return on; },
+  hist() {
+    let h = LS.get('hist', null);
+    if (!h) { h = LS.get('recent', []).map((id, i) => ({ k: 'c', id, ts: Date.now() - i * 60000 })); LS.set('hist', h); }
+    return h.filter(x => CATALOG.items.some(i => i.id === x.id));
+  },
+  touch(e) { const h = STORE.hist().filter(x => !(x.k === e.k && x.id === e.id && (x.n || 0) === (e.n || 0))); h.unshift({ ...e, ts: Date.now() }); LS.set('hist', h.slice(0, 30)); syncShortcuts(); },
+};
+
+// ------------------------------------------------------------------ Android bridge (launcher shortcuts)
+const AND = window.AndroidApp || null;
+function syncShortcuts() {
+  if (!AND || !AND.setShortcuts) return;
+  clearTimeout(syncShortcuts.h);
+  syncShortcuts.h = setTimeout(() => {
+    const ids = [];
+    for (const id of STORE.fav()) if (!ids.includes(id)) ids.push(id);
+    for (const e of STORE.hist()) if (e.k === 'c' && !ids.includes(e.id)) ids.push(e.id);
+    const list = ids.slice(0, 4).map(id => { const it = itemOf(id); return { id, short: shortName(it), long: it[lang], png: ICONS.png(id, ICONS.CAT_COLORS[it.cat]) }; });
+    try { AND.setShortcuts(JSON.stringify(list)); } catch (e) { }
+  }, 400);
+}
+function shortName(it) { const n = it[lang]; return n.length <= 24 ? n : (ICONS.ABBR[it.id] + ' · ' + n).slice(0, 24); }
+function pinToHome(id) {
+  const it = itemOf(id);
+  if (AND && AND.pinShortcut) { const ok = AND.pinShortcut(id, shortName(it), it[lang], ICONS.png(id, ICONS.CAT_COLORS[it.cat])); if (!ok) toast(T('pinNo')); }
+  else toast(T('pinNo'));
+}
+
+// ------------------------------------------------------------------ router (history.state.d = depth)
+const TOP = { '': 0, fav: 1, rec: 2, set: 3 };
+function depth() { return (history.state && history.state.d) || 0; }
+let lastDepth = 0, lastTop = 0, swipeDir = 0;
+const scrollMem = {};
+// scroll position of every tab of every calculator, kept across launches
+const SCROLL = LS.get('scrollPos', {});
+function scrollKey() {
+  const h = location.hash;
+  if (h === '' || h === '#' || h === '#/') return showHome.q ? null : 'home';   // home screen (not while searching)
+  const m = h.match(/^#\/c\/([^/]+)\/(\d+)(\/g)?/); if (m) return m[1] + '/' + m[2] + (m[3] || '');
+  const t = h.match(/^#\/c\/([^/]+)$/); return t && TL && TL.MAP[t[1]] ? 'tool/' + t[1] : null;   // quick tools, pinouts, tables
+}
+let scrollSaveT = 0, scrollHold = 0, scrollTok = 0;
+window.addEventListener('scroll', () => {
+  if (scrollHold) return;   // a page is being drawn or restored: its scroll events are not the user's
+  const k = scrollKey(); if (!k) return;
+  SCROLL[k] = Math.round(window.scrollY);
+  clearTimeout(scrollSaveT); scrollSaveT = setTimeout(() => LS.set('scrollPos', SCROLL), 300);
+}, { passive: true });
+// the page may still grow (images, charts): retry until the position is reachable, and give up if the user scrolls
+function restoreScroll(y) {
+  const tok = ++scrollTok; let n = 0;
+  const done = () => { if (tok === scrollTok) scrollHold = 0; };
+  const step = () => {
+    if (tok !== scrollTok) return;
+    window.scrollTo(0, y);
+    if (Math.abs(window.scrollY - y) > 2 && n++ < 15) setTimeout(step, 80); else setTimeout(done, 60);
+  };
+  step();
+}
+['touchstart', 'wheel', 'keydown'].forEach(e => window.addEventListener(e, () => { if (scrollHold) { scrollTok++; scrollHold = 0; } }, { passive: true }));
+function go(h) { scrollMem[location.hash] = window.scrollY; history.pushState({ d: depth() + 1 }, '', h); route(); }
+function replaceRoute(h, dir) { scrollMem[location.hash] = window.scrollY; swipeDir = dir || 0; history.replaceState({ d: depth() }, '', h); route(); }
+function appBack() {
+  if (closeZoom()) return true;
+  if (openSheet.open) { closeSheet(); return true; }
+  if (depth() > 0) { history.back(); return true; }
+  const h = location.hash.replace(/^#\/?/, '');
+  if (h !== '') { replaceRoute('#/', -1); return true; }
+  return false;
+}
+window.appBack = appBack;
+window.appOpen = h => { if (openSheet.open) hideSheet(); if (location.hash !== h) go(h); };
+window.addEventListener('popstate', () => {
+  closeZoom();
+  if (openSheet.open) { hideSheet(); if (closeSheet.after) { const f = closeSheet.after; closeSheet.after = null; f(); } return; }
+  if (closeSheet.after) { const f = closeSheet.after; closeSheet.after = null; f(); return; }
+  route();
+});
+window.addEventListener('hashchange', () => { if (!history.state) history.replaceState({ d: 0 }, ''); route(); });
+// web links in the texts (e.g. the simulator in "Como usar"): in the APK they open in the phone's browser
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="http"]'); if (!a) return;
+  if (window.AndroidApp && AndroidApp.openUrl) { e.preventDefault(); AndroidApp.openUrl(a.href); }
+});
+let current = null;
+function animate(dir) {
+  view.classList.remove('in-f', 'in-b', 'in-l', 'in-r', 'in-z');
+  void view.offsetWidth;
+  view.classList.add(dir);
+}
+function route() {
+  if (openSheet.open) hideSheet();
+  const raw = location.hash.replace(/^#\/?/, '');
+  const h = raw.split('/');
+  const fab = $('#fab'); if (fab) fab.remove();
+  tabs.hidden = true; $('#keys').hidden = true; $('#devbar').hidden = true;
+  const d = depth();
+  let anim = d > lastDepth ? 'in-f' : d < lastDepth ? 'in-b' : 'in-z';
+  if (swipeDir) anim = swipeDir > 0 ? 'in-r' : 'in-l';
+  const isTop = TOP[raw] !== undefined || !raw;
+  if (isTop && d === lastDepth && lastTop !== null) { const t = TOP[raw] || 0; if (t !== lastTop) anim = t > lastTop ? 'in-r' : 'in-l'; }
+  lastDepth = d; swipeDir = 0;
+  const restore = anim === 'in-b' ? scrollMem[location.hash] : 0;
+  const jump = pendingCid !== null;   // going to a searched cell: that scroll wins
+  scrollTok++; scrollHold = 1;
+  nav.hidden = !isTop;
+  document.body.classList.toggle('hasnav', isTop);
+  lastTop = isTop ? (TOP[raw] || 0) : null;
+  let p;
+  if (h[0] === 'imp' && h[1]) { const to = importCode(h[1]); history.replaceState({ d: depth() }, '', to || '#/'); return route(); }
+  if (h[0] === 'c' && h[1]) p = showCalc(h[1], h[2] !== undefined && h[2] !== '' ? +h[2] : null, h[3] === 'g');
+  else if (h[0] === 'd' && h[1]) p = showDoc(h[1], +(h[2] || 0), h[3]);
+  else if (raw === 'fav') p = showFav();
+  else if (raw === 'rec') p = showRec();
+  else if (raw === 'set') p = showSet();
+  else p = showHome();
+  nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', isTop && b.dataset.go === raw));
+  animate(anim);
+  Promise.resolve(p).then(() => {
+    const k = scrollKey();
+    if (k && jump) { scrollHold = 0; return; }
+    restoreScroll(k ? (SCROLL[k] || 0) : (restore || 0));
+  });
+}
+nav.innerHTML = [['', IC.home, 'home'], ['fav', IC.star, 'favs'], ['rec', IC.hist, 'recent'], ['set', IC.gear, 'settings']]
+  .map(([k, ic, s]) => `<button data-go="${k}"><span class="pill">${icon(ic)}</span><b data-s="${s}"></b></button>`).join('');
+nav.querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.go; if (location.hash.replace(/^#\/?/, '') !== k) replaceRoute('#/' + k); else window.scrollTo({ top: 0, behavior: 'smooth' }); });
+function navLabels() { nav.querySelectorAll('b[data-s]').forEach(b => b.textContent = T(b.dataset.s)); }
+
+// ------------------------------------------------------------------ home / favourites / recents / settings
+const itemOf = id => window.CATALOG.items.find(i => i.id === id);
+const catName = c => window.CATALOG.cats[c][lang === 'pt' ? 0 : 1];
+function tile(it) {
+  const fav = STORE.isFav(it.id);
+  return `<button class="tile" data-id="${it.id}"><span class="ti" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}<em>${esc(ICONS.ABBR[it.id])}</em>${fav ? `<i class="fs">${icon(IC.star)}</i>` : ''}</span><span class="tn">${esc(it[lang])}</span></button>`;
+}
+function rowCard(it, sub, extra) {
+  return `<button class="rowc" data-id="${it.id}"${extra || ''}><span class="ti sm" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}</span><span class="tx"><span class="nm">${esc(it[lang])}</span><span class="sb">${esc(sub)}</span></span>${icon(IC.more).replace('<svg', '<svg class="mo"')}</button>`;
+}
+function bindTiles(root) {
+  root.querySelectorAll('[data-id]').forEach(el => {
+    const id = el.dataset.id;
+    let timer = null, long = false, sx = 0, sy = 0;
+    el.addEventListener('pointerdown', e => { long = false; sx = e.clientX; sy = e.clientY; el.classList.add('press'); timer = setTimeout(() => { long = true; el.classList.remove('press'); if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } itemMenu(id); }, 480); });
+    const cancel = () => { clearTimeout(timer); el.classList.remove('press'); };
+    el.addEventListener('pointermove', e => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) cancel(); });
+    el.addEventListener('pointerup', cancel); el.addEventListener('pointercancel', cancel); el.addEventListener('pointerleave', cancel);
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.onclick = e => {
+      if (long) { e.preventDefault(); return; }
+      if (e.target.closest('.mo')) { itemMenu(id); return; }
+      const ex = el.dataset.go; go(ex || '#/c/' + id);
+    };
+  });
+}
+function itemMenu(id) {
+  const it = itemOf(id), fav = STORE.isFav(id);
+  openSheet(`<div class="sh-hd"><span class="ti sm" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(id)}</span><div><b>${esc(it[lang])}</b><small>${esc(catName(it.cat))}</small></div></div>
+    <button class="mi" data-a="open">${icon(IC.open)}${esc(T('open'))}</button>
+    ${it.docs[lang].length ? `<button class="mi" data-a="doc">${icon(IC.book)}${esc(T('deriv'))}</button>` : ''}
+    <button class="mi" data-a="fav">${icon(fav ? IC.star : IC.starO)}${esc(fav ? T('unfav') : T('fav'))}</button>
+    <button class="mi" data-a="pin">${icon(IC.addHome)}${esc(T('pinHome'))}</button>`, s => {
+    s.querySelector('[data-a=open]').onclick = () => afterSheet(() => go('#/c/' + id));
+    const db = s.querySelector('[data-a=doc]'); if (db) db.onclick = () => afterSheet(() => openDocFor(id));
+    s.querySelector('[data-a=fav]').onclick = () => { const on = STORE.toggleFav(id); toast(on ? T('favAdded') : T('favRemoved')); afterSheet(() => route()); };
+    s.querySelector('[data-a=pin]').onclick = () => { afterSheet(() => { }); pinToHome(id); };
+  });
+}
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return T('now');
+  if (m < 60) return T('minAgo')(m);
+  const h = Math.round(m / 60); if (h < 24) return T('hAgo')(h);
+  const d = Math.round(h / 24); return T('dAgo')(d);
+}
+function showHome() {
+  current = null; calc = null;
+  setBar(T('app'), '', false, []);
+  const C = window.CATALOG;
+  const q = (showHome.q || '').trim();
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let html = `<div class="search">${icon(IC.search)}<input id="q" type="search" placeholder="${esc(T('search'))}" value="${esc(showHome.q || '')}" autocomplete="off"></div>`;
+  if (!q) {
+    const last = STORE.hist().find(e => e.k === 'c');
+    if (last) {
+      const it = itemOf(last.id);
+      const B = books[last.id + '_' + lang];
+      const sn = last.s != null && B && B.meta.sheets[last.s] ? B.meta.sheets[last.s].name : '';
+      html += `<button class="cont" data-id="${it.id}"><span class="ti" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}</span><span class="tx"><small>${esc(T('continue'))}</small><b>${esc(it[lang])}</b><span>${esc(sn || catName(it.cat))} · ${esc(ago(last.ts))}</span></span><span class="go">›</span></button>`;
+    }
+    const favs = STORE.fav().map(itemOf).filter(Boolean);
+    if (favs.length) html += `<div class="cat"><span>${esc(T('favs'))}</span></div><div class="strip">${favs.map(tile).join('')}</div>`;
+  }
+  let n = 0;
+  const groups = TL ? TL.GROUPS.map(g => ({ ...g, cats: g.cats || SHEET_CATS })) : [{ k: 'calc', cats: Object.keys(C.cats) }];
+  const closed = new Set(LS.get('grpClosed', []));
+  for (const g of groups) {
+    let gh = '', gn = 0;
+    for (const cat of g.cats) {
+      const items = C.items.filter(i => i.cat === cat && (!q || norm(i.pt + ' ' + i.en + ' ' + ICONS.ABBR[i.id] + ' ' + C.cats[cat].join(' ') + ' ' + (i.kw || '')).includes(norm(q))));
+      if (!items.length) continue;
+      gn += items.length;
+      gh += `<div class="cat"><span>${esc(catName(cat))}</span><small>${items.length}</small></div><div class="tiles">${items.map(tile).join('')}</div>`;
+    }
+    if (!gn) continue;
+    n += gn;
+    const shut = !q && closed.has(g.k);
+    html += groups.length > 1 ? `<section class="grp${shut ? ' shut' : ''}" data-g="${g.k}"><button class="grph"><span>${esc(g[lang])}</span><small>${gn}</small>${icon(IC.chev)}</button><div class="grpb">${gh}</div></section>` : gh;
+  }
+  if (!n) html += `<div class="empty">${esc(T('nothing'))}</div>`;
+  view.innerHTML = html;
+  view.querySelectorAll('.grph').forEach(b => b.onclick = () => {
+    const sec = b.parentElement, k = sec.dataset.g, c = new Set(LS.get('grpClosed', []));
+    const shut = !sec.classList.contains('shut'); sec.classList.toggle('shut', shut);
+    if (shut) c.add(k); else c.delete(k); LS.set('grpClosed', [...c]);
+  });
+  const qi = $('#q');
+  qi.oninput = () => { showHome.q = qi.value; const pos = qi.selectionStart; showHome(); const q2 = $('#q'); q2.focus(); q2.setSelectionRange(pos, pos); };
+  bindTiles(view);
+}
+function showFav() {
+  calc = null;
+  setBar(T('favs'), '', false, []);
+  const favs = STORE.fav().map(itemOf).filter(Boolean);
+  view.innerHTML = favs.length ? `<div class="tiles big">${favs.map(tile).join('')}</div><div class="hint">${esc(T('favHint2'))}</div>`
+    : `<div class="emptyb">${icon(IC.starO)}<b>${esc(T('noFav'))}</b><span>${esc(T('favHint'))}</span></div>`;
+  bindTiles(view);
+}
+function showRec() {
+  calc = null;
+  const h = STORE.hist();
+  setBar(T('recent'), '', false, h.length ? [iconBtn(IC.trash, T('clearHist'), () => { if (confirm(T('clearHistQ'))) { LS.set('hist', []); syncShortcuts(); route(); } })] : []);
+  if (!h.length) { view.innerHTML = `<div class="emptyb">${icon(IC.hist)}<b>${esc(T('noRec'))}</b></div>`; return; }
+  view.innerHTML = '<div class="list">' + h.map(e => {
+    const it = itemOf(e.id);
+    if (e.k === 'd') return rowCard(it, `${T('deriv')} · ${ago(e.ts)}`, ` data-go="#/d/${e.id}/${e.n || 0}"`).replace('class="rowc"', 'class="rowc doc"');
+    const B = books[e.id + '_' + lang];
+    const sn = e.s != null && B && B.meta.sheets[e.s] ? B.meta.sheets[e.s].name + ' · ' : '';
+    return rowCard(it, sn + ago(e.ts));
+  }).join('') + '</div>';
+  bindTiles(view);
+}
+function showSet() {
+  calc = null;
+  setBar(T('settings'), '', false, []);
+  const th = LS.get('theme', 'auto');
+  const seg = (name, opts, cur) => `<div class="seg" data-n="${name}">${opts.map(([k, l]) => `<button data-v="${k}" class="${k === cur ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+  view.innerHTML = `
+    <div class="sec set"><div class="srow">${icon(IC.lang)}<span>${esc(T('lang'))}</span></div>${seg('lang', [['pt', 'Português'], ['en', 'English']], lang)}</div>
+    <div class="sec set"><div class="srow">${icon(IC.moon)}<span>${esc(T('theme'))}</span></div>${seg('theme', [['auto', T('auto')], ['light', T('light')], ['dark', T('dark')]], th)}</div>
+    <div class="sec set"><div class="srow">${icon(IC.textup)}<span>${esc(T('font'))}</span><b id="fsv">${LS.get('dfs', 17)}</b></div>
+      <div class="fsr"><span style="font-size:13px">A</span><input type="range" min="13" max="26" id="fs" value="${LS.get('dfs', 17)}"><span style="font-size:22px">A</span></div>
+      <div class="fsp" id="fsp">${esc(T('fontPrev'))}</div></div>
+    <div class="sec set"><button class="srow act" id="clr">${icon(IC.reset)}<span>${esc(T('resetAll'))}</span></button>
+      <button class="srow act" id="clh">${icon(IC.trash)}<span>${esc(T('clearHist'))}</span></button></div>
+    <div class="sec set"><div class="srow">${icon(IC.info)}<span>${esc(T('about'))}</span><b>v${esc(APPVER)}</b></div><div class="note">${esc(T('aboutTxt'))}</div></div>`;
+  view.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+    const n = b.parentElement.dataset.n, v = b.dataset.v;
+    if (n === 'lang') { lang = v; LS.set('lang', lang); document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'; navLabels(); syncShortcuts(); }
+    else { LS.set('theme', v); applyTheme(); }
+    showSet();
+  });
+  const r = $('#fs');
+  const setFs = v => { LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); $('#fsv').textContent = v; };
+  r.oninput = () => setFs(+r.value);
+  $('#clr').onclick = () => {
+    if (!confirm(T('resetAllQ'))) return;
+    for (const k of Object.keys(localStorage)) if (/^(in_|tl_)/.test(k)) localStorage.removeItem(k);
+    for (const k in books) delete books[k];
+    toast(T('restored'));
+  };
+  $('#clh').onclick = () => { if (confirm(T('clearHistQ'))) { LS.set('hist', []); syncShortcuts(); toast(T('done')); } };
+}
+function openDocFor(id) {
+  const it = itemOf(id);
+  const ds = it.docs[lang];
+  if (ds.length === 1) { go(`#/d/${id}/0`); return; }
+  openSheet(`<h4>${esc(T('chooseDoc'))}</h4>` + ds.map((d, i) => `<button class="mi" data-i="${i}">${icon(IC.book)}${esc(d)}</button>`).join(''), s => {
+    s.querySelectorAll('[data-i]').forEach(b => b.onclick = () => afterSheet(() => go(`#/d/${id}/${b.dataset.i}`)));
+  });
+}
+
+// ------------------------------------------------------------------ value formatting / parsing
+function fmt(B, v, nf) { const r = fmtSI(B, v, nf); return r.pre ? r.num + ' ' + r.pre : r.num; }
+const PRE = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', '0': '', '3': 'k', '6': 'M', '9': 'G', '12': 'T' };
+// unit shown in its own column so values line up: a unit that the number format already prints
+// ("0.000 \" mA\"") moves out of the value text; an SI prefix joins the unit
+const litCache = new Map();
+function fmtLit(B, nf) {
+  const code = B.meta.fmts[nf] || '';
+  if (litCache.has(code)) return litCache.get(code);
+  const m = code.split(';')[0].replace(/\[[^\]]*\]/g, '').match(/[0#?]\s*(?:\\\s|_.)?\s*"\s*([^"]{1,12}?)\s*"\s*$/);
+  const r = m ? m[1] : ''; litCache.set(code, r); return r;
+}
+function splitUnit(B, nf, si, un) {
+  const lit = fmtLit(B, nf);
+  if (si.pre) return [si.num, si.pre + (un || lit)];
+  const t = String(si.num).trim(), tail = un || lit;
+  if (tail && t.endsWith(tail) && /\d/.test(t.slice(0, -tail.length))) return [t.slice(0, -tail.length).trim(), tail];
+  return [t, un];
+}
+// within each section, give every unit column the width of the widest one so the values end at the same x
+function alignUnits(root) {
+  for (const box of root.querySelectorAll('.sec, .grp')) {
+    const us = [...box.querySelectorAll(':scope > .it:not(.wide):not(.solo) > .vv > .u')];
+    if (us.length < 2) continue;
+    us.forEach(u => u.style.minWidth = '');
+    const w = Math.max(...us.map(u => u.getBoundingClientRect().width));
+    if (w > 0) us.forEach(u => u.style.minWidth = Math.ceil(w) + 'px');
+  }
+}
+function fmtSI(B, v, nf) {
+  const code = B.meta.fmts[nf];
+  if (typeof v === 'number' && code && /E[+-]/i.test(code) && isFinite(v) && v !== 0) {
+    const sec = XL.getFmt(code)[0];
+    if (sec && sec.sci && !sec.pct) {
+      let e = Math.floor(Math.log10(Math.abs(v)) / 3) * 3;
+      if (PRE[e] !== undefined) {
+        const sig = Math.max(3, (sec.intPh.match(/0/g) || []).length + sec.decPh.length);
+        let m = v / Math.pow(10, e);
+        let ms = (+m.toPrecision(Math.min(sig + 1, 7))).toString();
+        if (Math.abs(+ms) >= 1000 && PRE[e + 3] !== undefined) { e += 3; m = v / Math.pow(10, e); ms = (+m.toPrecision(Math.min(sig + 1, 7))).toString(); }
+        if (/e/.test(ms)) return { num: XL.fmtValue(v, code, B.lang), pre: '' };
+        if (B.lang === 'pt') ms = ms.replace('.', ',');
+        return { num: ms, pre: PRE[e] };
+      }
+    }
+  }
+  if (typeof v === 'number' && isFinite(v) && (!code || code === 'General')) {
+    const a = Math.abs(v);
+    if (a !== 0 && (a < 1e-3 || a >= 1e6)) {
+      let e = Math.floor(Math.log10(a) / 3) * 3;
+      if (PRE[e] !== undefined) { let ms = (+(v / Math.pow(10, e)).toPrecision(5)).toString(); if (B.lang === 'pt') ms = ms.replace('.', ','); return { num: ms, pre: PRE[e] }; }
+    }
+    if (!Number.isInteger(v)) { let ms = (+v.toPrecision(6)).toString(); if (!/e/.test(ms)) { if (B.lang === 'pt') ms = ms.replace('.', ','); return { num: ms, pre: '' }; } }
+  }
+  return { num: XL.fmtValue(v, code, B.lang), pre: '' };
+}
+const SUF = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
+function parseInput(s, pct) {
+  s = String(s).trim().replace(/\s+/g, '');
+  if (s === '') return null;
+  let t = s;
+  if (lang === 'pt' || /,/.test(t)) {
+    if (/,/.test(t) && /\./.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    else t = t.replace(',', '.');
+  }
+  let mult = 1, isPct = false;
+  if (/%$/.test(t)) { isPct = true; t = t.slice(0, -1); }
+  const m = t.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([pnuµμmkKMGT]?)$/);
+  if (!m) return undefined;
+  mult = m[2] ? SUF[m[2]] : 1;
+  let v = parseFloat(m[1]) * mult;
+  if (pct || isPct) v = v / 100;
+  return +v.toPrecision(15);
+}
+function editText(v, nfCode) {
+  if (typeof v !== 'number') return v == null ? '' : String(v);
+  let x = v;
+  if (nfCode && /%/.test(nfCode.replace(/"[^"]*"/g, ''))) x = v * 100;
+  let s = String(+x.toPrecision(12));
+  if (/e/.test(s)) s = (+x.toPrecision(12)).toExponential().replace(/\.?0+e/, 'e');
+  return lang === 'pt' ? s.replace('.', ',') : s;
+}
+// a yes/no answer to a question about something going wrong ("Vai grampear a saída?") is red on "Sim"
+const BAD_IF_YES = /grampe|clip|clamp|satur|instáv|instav|unstable|exced|exceed|ultrapass/i;
+function statusClass(s, lab) {
+  if (typeof s !== 'string') return null;
+  const u = s.trim().toUpperCase();
+  if (!u || u.length > 60) return null;
+  const yes = /^(SIM|YES)$/.test(u), no = /^(NÃO|NAO|NO)$/.test(u);
+  if ((yes || no) && lab && BAD_IF_YES.test(lab)) return yes ? 'bad' : 'ok';
+  if (yes) return 'ok';
+  if (/^(NÃO|NAO|NO)(\s*[-—–:]|$)/.test(u)) return 'bad';
+  if (/^(✔|✓)|^(OK|PASS|PASSA|APROVAD|ATENDE|ADEQUAD|DENTRO|WITHIN|VOLTAGES OK|OUTPUT OK|TENSÕES OK|SAÍDA OK|SEGURO|SAFE|MEETS|CONFORME)(?![-\wÀ-ÿ])|^PROJETO FECHA|^DESIGN CLOSES/.test(u)) return 'ok';
+  if (/^(NÃO SATURA|NAO SATURA|DOES NOT SATURATE)/.test(u)) return null;
+  if (/^(✖|✗|❌)|FALHA|FAIL|REPROV|NÃO ATENDE|DOES NOT|EXCEDE|EXCEEDS|CLAMPED|GRAMPEAD|CHECK VALUES|VERIFIQUE|\bERRO\b|\bERROR|INSUFICIENTE|INSUFFICIENT|^SATURA|INSTÁVEL|UNSTABLE|^REVISAR|^REVIEW|ACIMA DA SRF|ABOVE THE SRF|NENHUM APROVADO|NONE APPROVED|ABAIXO DO PISO|BELOW THE FLOOR|DISTORÇÃO FORTE|HARD DISTORTION|MUDE DE PERFIL|CHANGE PROFILE|^REVISE AS LINHAS|^REVIEW THE ROWS/.test(u)) return 'bad';
+  if (/^(⚠)|AVISO|WARN|ATENÇÃO|ATENCAO|CAUTION|LIMITE|MARGINAL|BORDERLINE|^FOLGA GRANDE|^LARGE HEADROOM|^CONFERIR$|^CHECK$/.test(u)) return 'warn';
+  return null;
+}
+// text label nearest to the left of a cell in its row (the question a yes/no answers)
+function cellLabel(B, c) {
+  const s = Math.floor(c.id / 10000000), sh = B.meta.sheets[s];
+  if (!sh) return '';
+  if (!sh._rowLab) {
+    sh._rowLab = new Map();
+    for (const x of sh.cells) {
+      const [r, col, , , v0] = x;
+      if (typeof v0 !== 'string' || v0 === 'f' || !v0.trim()) continue;
+      (sh._rowLab.get(r) || sh._rowLab.set(r, []).get(r)).push([col, v0]);
+    }
+  }
+  let best = '', bc = 0;
+  for (const [col, t] of sh._rowLab.get(c.r) || []) if (col < c.c && col > bc) { bc = col; best = t; }
+  return best;
+}
+
+// ------------------------------------------------------------------ sheet layout analysis
+function sheetModel(B, s) {
+  const sh = B.meta.sheets[s];
+  if (sh._model) return sh._model;
+  const hc = new Set(sh.hc), hr = new Set(sh.hr);
+  const merges = {};
+  for (const m of sh.merges) merges[m[0] + ',' + m[1]] = m;
+  const rows = new Map();
+  for (const c of sh.cells) {
+    const [r, col, st, nf, v0, inp] = c;
+    const v = v0 === '\u0001f' ? 'f' : v0;   // a literal text "f" (escaped: 'f' marks a formula)
+    if (hr.has(r) || hc.has(col)) continue;
+    // the transistor sheets open with a banner "Amplificador … (BJT)/(MOSFET)": the app title already says it
+    if (r === 1 && col === 1 && typeof v0 === 'string' && /\((BJT|MOSFET)\)\s*$/.test(v0)) continue;
+    const isF = v0 === 'f';
+    if (!isF && !inp && (v === null || v === undefined || v === '')) continue;   // an empty input cell stays (blank point of a table)
+    const cell = { r, c: col, st, nf, f: isF, inp: !!inp, id: XL.cid(s, r, col), m: merges[r + ',' + col] };
+    if (!rows.has(r)) rows.set(r, []);
+    rows.get(r).push(cell);
+  }
+  for (const a of rows.values()) a.sort((x, y) => x.c - y.c);
+  // DV lookup
+  const dvs = sh.dv || [];
+  for (const a of rows.values()) for (const c of a) {
+    for (const d of dvs) if (c.r >= d.r[0] && c.r <= d.r[2] && c.c >= d.r[1] && c.c <= d.r[3]) { c.dv = d; if (!c.f) c.inp = true; }
+  }
+  const cm = {};
+  for (const k in (sh.cm || {})) { const m = k.match(/^([A-Z]+)(\d+)$/); let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; cm[XL.cid(s, +m[2], n)] = sh.cm[k]; }
+  sh._model = { rows: [...rows.keys()].sort((a, b) => a - b).map(r => rows.get(r)), cm };
+  return sh._model;
+}
+const INFILL = new Set(['FFF2CC', 'FFF6D9', 'FFF9E6', 'FFFF99', 'FFEB9C', 'FFFFCC', 'FFF4CC']);
+function kindOf(B, c, next, sty) {
+  if (c.inp) return 'in';
+  const st = B.meta.styles[c.st];
+  if (!c.f) {
+    const v = B.consts.get(c.id);
+    return (typeof v === 'string') ? 'txt' : 'out';
+  }
+  const v = B.v(c.id);
+  if (typeof v === 'string' && v !== '' && !st.bg && next && next.k !== 'txt') return 'txt';
+  if (typeof v === 'string' && v.length > 50 && !next) return 'txt';
+  return 'out';
+}
+function textOf(B, c) { const v = c.f ? B.v(c.id) : B.consts.get(c.id); return c.f ? fixTxt(B, fmt(B, v, c.nf)) : (typeof v === 'string' ? fixTxt(B, v) : fmt(B, v, c.nf)); }
+
+// ---- display fixes for the PT workbooks (missing accents, a few translation slips) — formulas are untouched
+const PT_PHRASES = [
+  [/Existem vários compromissos neste circuito, como em/g, 'Existem várias trocas neste circuito, como em'],
+  [/\bBom projeto!/g, 'Bons projetos!'],
+  [/\bo EC e inversor/g, 'o EC é inversor'], [/a linha cheia e a reta/g, 'a linha cheia é a reta'], [/a tracejada e a reta/g, 'a tracejada é a reta'],
+  [/^Total collector current$/, 'Corrente total de coletor'], [/^Maximum values$/, 'Valores máximos'],
+  [/^Percentage of source signal into amplifier$/, 'Porcentagem do sinal da fonte que entra no amplificador'],
+];
+const PT_WORDS = {
+  analise: 'análise', automatico: 'automático', avanco: 'avanço', calibracao: 'calibração', capacitancia: 'capacitância', catodo: 'cátodo',
+  celulas: 'células', conveccao: 'convecção', decomposicao: 'decomposição', eficiencia: 'eficiência', forcada: 'forçada', formulas: 'fórmulas',
+  frequencia: 'frequência', indutancia: 'indutância', maxima: 'máxima', maximo: 'máximo', medicao: 'medição', minimo: 'mínimo', minima: 'mínima',
+  nucleo: 'núcleo', operacao: 'operação', otimizacao: 'otimização', polarizacao: 'polarização', possivel: 'possível', potencia: 'potência',
+  proximo: 'próximo', proxima: 'próxima', referencias: 'referências', residuo: 'resíduo', resistencia: 'resistência', saida: 'saída', saidas: 'saídas',
+  saturacao: 'saturação', tensao: 'tensão', transicao: 'transição', validacao: 'validação', nao: 'não', sao: 'são', tambem: 'também', voce: 'você',
+};
+const PT_WRE = new RegExp('\\b(' + Object.keys(PT_WORDS).join('|') + ')\\b', 'gi');
+const fixCache = new Map();
+function fixPT(s) {
+  if (typeof s !== 'string' || s.length < 2) return s;
+  let r = fixCache.get(s); if (r !== undefined) return r;
+  r = s;
+  for (const [re, to] of PT_PHRASES) r = r.replace(re, to);
+  r = r.replace(PT_WRE, w => { const a = PT_WORDS[w.toLowerCase()]; return w === w.toUpperCase() ? a.toUpperCase() : w[0] === w[0].toUpperCase() ? a[0].toUpperCase() + a.slice(1) : a; });
+  if (fixCache.size > 20000) fixCache.clear();
+  fixCache.set(s, r); return r;
+}
+// the app presents each workbook as a calculator: "planilha"/"spreadsheet" reads "calculadora"/"calculator" (xlsx unchanged)
+const caseAs = (w, a) => w === w.toUpperCase() ? a.toUpperCase() : w[0] === w[0].toUpperCase() ? a[0].toUpperCase() + a.slice(1) : a;
+function appWord(B, s) {
+  if (B.lang === 'pt') return /planilh/i.test(s) ? s.replace(/\bplanilha(s?)\b/gi, (w, pl) => caseAs(w, 'calculadora' + pl)) : s;
+  return /spreadsheet|workbook/i.test(s) ? s.replace(/\b(?:spreadsheet|workbook)(s?)\b/gi, (w, pl) => caseAs(w, 'calculator' + pl)) : s;
+}
+function fixTxt(B, s) {
+  if (typeof s !== 'string') return s;
+  if (B.lang === 'pt') s = fixPT(s);
+  s = appWord(B, s);
+  if (B._ser && B._ser !== 'E24') s = s.replace(/\bE24\b/g, B._ser);
+  return s.replace(/ -> /g, ' → ');
+}
+
+// ---- commercial series (amplifier workbooks keep an E24 lookup table in _e24lb/_e24m; the app can swap in E12)
+const ESER = {
+  E12: [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2],
+  E24: [1, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2, 2.2, 2.4, 2.7, 3, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1],
+};
+function seriesRange(B, nm) {
+  const t = B.meta.names && B.meta.names[nm]; if (!t) return null;
+  const m = t.replace(/^=/, '').match(/^'?(.+?)'?!\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)$/); if (!m) return null;
+  const s = B.sidx[m[1].toLowerCase()]; if (s === undefined) return null;
+  let c = 0; for (const ch of m[2]) c = c * 26 + ch.charCodeAt(0) - 64;
+  return { s, c, r1: +m[3], r2: +m[5] };
+}
+function hasSeries(B) { return !!(seriesRange(B, '_e24lb') && seriesRange(B, '_e24m')); }
+function applySeries(B) {
+  if (!hasSeries(B)) return;
+  const ser = LS.get('eser_' + B.id, 'E24');
+  const lb = seriesRange(B, '_e24lb'), mm = seriesRange(B, '_e24m');
+  const n = lb.r2 - lb.r1 + 1;
+  const V = ESER[ser] || ESER.E24;
+  const rows = V.map((v, i) => [i ? Math.sqrt(V[i - 1] * v) : 1, v]);
+  rows.push([Math.sqrt(V[V.length - 1] * 10), 10]);
+  if (rows.length > n) return;   // table too short for this series: keep the workbook's own
+  while (rows.length < n) rows.push(rows[rows.length - 1]);
+  rows.forEach(([b, v], i) => { B.set(XL.cid(lb.s, lb.r1 + i, lb.c), b); B.set(XL.cid(mm.s, mm.r1 + i, mm.c), v); });
+  B._ser = ser;
+}
+
+// ---- units: take "[V]" / "(dB)" out of the label, or infer the SI unit from the quantity name
+const UNIT_TOK = /^(?:[pnµumkMG]?(?:V|A|W|Ω|F|H|Hz|s|VA|Wb|T)|dB|dBm|dBc|°C|K|%|ppm|V\/V|A\/V|A\/W|V\/A|rad\/s|°|°C\/W|K\/W|W\/K|mm²|mm|cm|m|kg|g|Ω\/m|Ω·m|nV\/√Hz|pA\/√Hz|fA\/√Hz|V\/°C|V\/µs|V\/s|A\/m|T|mT|µH|nH|kHz|MHz|GHz)$/;
+// a short text right after a value is its unit only if it looks like one ("Tab 07." is a note)
+function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || (t.length <= 12 && !/\s/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
+function unitGuess(lab, isTxt) {
+  if (isTxt) return '';
+  const l = lab.trim(), ll = l.toLowerCase();
+  if (/t[eé]rmic|thermal|°c\/w|k\/w/.test(ll)) return '';
+  if (/^(newton passo|passo de newton|newton step|reescalamento|rescal|chute inicial|palpite inicial|initial guess|ic\d? convergid|id convergid|ic\d? converged|id converged|ic\d?0 =)/.test(ll)) return 'A';
+  if (/^(tens[aã]o|voltage|queda de tens)/.test(ll)) return 'V';
+  if (/^(corrente|current)\b/.test(ll)) return 'A';
+  if (/^(resist[eê]ncia|resistance)\b/.test(ll)) return 'Ω';
+  if (/^(capacit[aâ]ncia|capacitance)\b/.test(ll)) return 'F';
+  if (/^(indut[aâ]ncia|inductance)\b/.test(ll)) return 'H';
+  if (/^(frequ[eê]ncia|frequency|polo dominante|dominant pole)\b/.test(ll)) return 'Hz';
+  if (/^(pot[eê]ncia|power)\b(?! factor)/.test(ll)) return 'W';
+  if (/^(margem de fase|phase margin)/.test(ll)) return '°';
+  if (/^(cmrr|psrr)\b/.test(ll)) return 'dB';
+  if (/^(gm\d?|g_m\d?)\b/i.test(l)) return 'A/V';
+  if (/^I(?:[a-z]{1,3}\d?|[A-Z_][A-Za-z0-9_]{0,6}|tot\d?)(?=$|[\s=(,+])/.test(l) && !/^(In|If|Is|It|Its|Ideal|Idle)\b/.test(l)) return 'A';
+  if (/^V(?:[a-z]{1,3}\d?|[A-Z_][A-Za-z0-9_+]{0,9})(?=$|[\s=(,])/.test(l) && !/^(Vai|Ver|Via|Vem|Vez|Vou|Var)\b/.test(l)) return 'V';
+  if (/^R(?:_?[a-zA-Z0-9]{1,4})(?=$|[\s,=(])/.test(l) && !/^(Ref|Run|Rms|RMS)\b/.test(l)) return 'Ω';
+  return '';
+}
+function segUnit(B, sg) {
+  let lab = sg.label ? textOf(B, sg.label) : '';
+  if (sg.units.length) return { lab, unit: textOf(B, sg.units[0]) };
+  const v = sg.vals[0];
+  if (!v) return { lab, unit: '' };
+  const code = B.meta.fmts[v.nf] || '';
+  const val = v.f ? B.v(v.id) : B.consts.get(v.id);
+  const isTxt = v.inp ? (!isNumCell(B, v) || v.dv) : typeof val === 'string';
+  if (isTxt || /"[^"]+"|%/.test(code.replace(/\[[^\]]*\]/g, ''))) return { lab, unit: '' };
+  const m = lab.match(/\s*[[(]\s*([^\])]{1,9}?)\s*[\])]\s*(?=$|\s{2}|\s*\()/);
+  if (m && UNIT_TOK.test(m[1])) return { lab: (lab.slice(0, m.index) + lab.slice(m.index + m[0].length)).replace(/\s{2,}/g, '  ').trim(), unit: m[1] };
+  return { lab, unit: unitGuess(lab, isTxt) };
+}
+
+function analyze(B, s) {
+  const M = sheetModel(B, s);
+  const styles = B.meta.styles;
+  const segsByRow = [];
+  for (const row of M.rows) {
+    // kinds (right to left so 'next' is known)
+    const end = x => x.m ? x.m[3] : x.c;
+    for (let i = row.length - 1; i >= 0; i--) { const nx = row[i + 1]; row[i].k = kindOf(B, row[i], nx && nx.c - end(row[i]) <= 1 ? nx : null); }
+    const segs = []; let cur = null;
+    for (let i = 0; i < row.length; i++) {
+      const c = row[i], nx = row[i + 1], nx2 = row[i + 2];
+      if (c.k === 'txt') {
+        const txt = textOf(B, c);
+        if (!String(txt).trim()) continue;   // a cell holding only spaces
+        const nextVal = nx && nx.k !== 'txt' && nx.c - end(c) <= 1;
+        const unitThenVal = nx && nx.k === 'txt' && nx.c - end(c) === 1 && textOf(B, nx).length <= 10 && (!c.m || looksUnit(textOf(B, nx))) && nx2 && nx2.k !== 'txt' && nx2.c - nx.c === 1;
+        const asUnit = cur && !cur.textOnly && cur.vals.length && !cur.units.length && c.c - cur.c2 === 1 && txt.length <= 14 && !B.meta.styles[c.st].b && looksUnit(txt);
+        if (asUnit) { cur.units.push(c); cur.c2 = c.c; continue; }
+        if (nextVal || unitThenVal) {
+          cur = { label: c, vals: [], units: [], notes: [], texts: [], c1: c.c, c2: end(c), r: c.r };
+          segs.push(cur);
+          if (unitThenVal) { cur.units.push(nx); i++; cur.preUnit = true; }
+          continue;
+        }
+        const cst = B.meta.styles[c.st];
+        const hdrLike = (cst.b || (cst.bg && cst.bg !== 'FFFFFF' && !INFILL.has(cst.bg))) && !(cur && cur.label && cst.bg === B.meta.styles[cur.label.st].bg && !cst.b);
+        // a note belongs to the item beside it, not to one several empty columns away (F13:P13 under a table)
+        if (cur && cur.vals.length && !cur.textOnly && !hdrLike && c.c - cur.c2 <= 2) {
+          if (txt.length <= 14 && looksUnit(txt) && cur.units.length < 1 && c.c - cur.c2 <= 2) cur.units.push(c); else cur.notes.push(c);
+          cur.c2 = c.c; continue;
+        }
+        if (cur && cur.textOnly && c.c - cur.c2 <= 1 && !c.m && !cur.texts[cur.texts.length - 1].m) { cur.texts.push(c); cur.c2 = end(c); continue; }
+        cur = { textOnly: true, texts: [c], c1: c.c, c2: end(c), r: c.r, vals: [], units: [], notes: [] };
+        segs.push(cur); continue;
+      }
+      if (cur && !cur.textOnly && !cur.notes.length && c.c - cur.c2 <= 1 && !(cur.units.length && !cur.preUnit)) { cur.vals.push(c); cur.c2 = end(c); continue; }
+      if (cur && !cur.textOnly && !cur.label && c.c - cur.c2 <= 1) { cur.vals.push(c); cur.c2 = end(c); continue; }
+      cur = { label: null, vals: [c], units: [], notes: [], texts: [], c1: c.c, c2: end(c), r: c.r };
+      segs.push(cur);
+    }
+    const segs2 = [];
+    for (const sg of segs) {
+      const allStr = !sg.textOnly && sg.vals.length >= 2 && sg.vals.every(v => !v.inp && typeof (v.f ? B.v(v.id) : B.consts.get(v.id)) === 'string');
+      if (allStr && sg.vals.length > 3) {
+        // a row of computed captions (e.g. candidate names) behaves like a header row
+        segs2.push({ textOnly: true, texts: [...(sg.label ? [sg.label] : []), ...sg.vals, ...sg.units, ...sg.notes].sort((a, b) => a.c - b.c), c1: sg.c1, c2: sg.c2, r: sg.r, vals: [], units: [], notes: [] });
+      } else if (allStr) {
+        if (sg.label) segs2.push({ textOnly: true, texts: [sg.label], c1: sg.label.c, c2: sg.label.c, r: sg.r, vals: [], units: [], notes: [] });
+        for (const v of sg.vals) segs2.push({ label: null, vals: [v], units: [], notes: [], texts: [], c1: v.c, c2: v.c, r: v.r });
+      } else segs2.push(sg);
+    }
+    segsByRow.push(segs2);
+  }
+  // ---------- tables
+  const blocks = [];
+  let open = [];
+  let pendingHdr = [];   // text-only multi segments from the previous row
+  for (const segs of segsByRow) {
+    const touched = new Set();
+    const newPending = [];
+    for (const sg of segs) {
+      const span = [sg.c1, sg.c2];
+      const ov = open.find(t => !(span[1] < t.c1 || span[0] > t.c2));
+      const multiVal = sg.vals.length >= 2;
+      const multiTxt = sg.textOnly && sg.texts.length >= 2;
+      const absorb = (t, g) => {
+        const last = t.rows[t.rows.length - 1];
+        if (last && last.r === g.r && !(g.textOnly && g.texts.length === 1 && g.texts[0].m)) {
+          if (!last.label && g.label && g.label.c < last.c1) last.label = g.label; else if (g.label) last.vals.push(g.label);
+          last.vals.push(...g.vals); last.units.push(...g.units); last.notes.push(...g.notes);
+          if (g.textOnly) { if (last.textOnly) last.texts.push(...g.texts); else last.notes.push(...g.texts); }
+          else if (last.textOnly) { last.textOnly = false; if (!last.label && last.texts.length) { last.label = last.texts.shift(); last.units.push(...last.texts); last.texts = []; } }
+          last.c1 = Math.min(last.c1, g.c1); last.c2 = Math.max(last.c2, g.c2);
+        } else t.rows.push(g);
+        t.c1 = Math.min(t.c1, g.c1); t.c2 = Math.max(t.c2, g.c2); touched.add(t); g.used = true;
+      };
+      if (ov) { absorb(ov, sg); continue; }
+      if (multiVal) {
+        // a header row may come split in pieces (different fills/borders): join every piece over the table
+        let hs = pendingHdr.filter(h => !h.used && (h.soft ? h.c1 >= span[0] && h.c2 <= span[1] : !(span[1] < h.c1 || span[0] > h.c2))).sort((a, b) => a.c1 - b.c1);
+        // a short caption like "Re_Dh" or "f" can be taken for a unit: such a text-only piece of the same row joins a real header
+        if (hs.some(h => !h.soft)) hs = hs.map(h => h.soft ? { ...h, block: h.block, texts: [h.label, ...h.vals, ...h.units, ...h.notes, ...h.texts].filter(Boolean).sort((x, y) => x.c - y.c), textOnly: true, _src: h } : h);
+        else hs = [];
+        let hdr = hs[0];
+        if (hs.length > 1) {
+          for (const h of hs) { const hb = blocks.indexOf(h.block); if (hb >= 0) blocks.splice(hb, 1); h.used = true; if (h._src) h._src.used = true; }
+          hdr = { textOnly: true, texts: hs.flatMap(h => h.texts), c1: hs[0].c1, c2: hs[hs.length - 1].c2, r: hs[0].r, vals: [], units: [], notes: [] };
+        }
+        const t ={ type: 'table', rows: [], hdr: hdr ? [hdr] : [], c1: Math.min(sg.c1, hdr ? hdr.c1 : 99999), c2: Math.max(sg.c2, hdr ? hdr.c2 : 0), r: hdr ? hdr.r : sg.r, labelCol: sg.label ? sg.label.c : (hdr ? hdr.c1 : sg.c1) };
+        if (hdr) { hdr.used = true; const hb = blocks.indexOf(hdr.block); if (hb >= 0) blocks.splice(hb, 1); }
+        t.rows.push(sg); sg.used = true; open.push(t); touched.add(t); blocks.push(t); continue;
+      }
+      if (multiTxt) { newPending.push(sg); }
+      else if ([sg.label, ...sg.vals, ...sg.units, ...sg.notes, ...(sg.texts || [])].filter(Boolean).every(x => !x.f && !x.inp && typeof B.consts.get(x.id) === 'string')) { sg.soft = true; newPending.push(sg); }
+      const kind = sg.textOnly ? 'text' : 'item';
+      const b = { type: kind, seg: sg, r: sg.r, c1: sg.c1 };
+      sg.block = b;
+      blocks.push(b);
+    }
+    open = open.filter(t => touched.has(t));
+    pendingHdr = newPending;
+  }
+  // header row of a table can't stay as text block too
+  const bl = blocks.filter(b => !(b.seg && b.seg.used));
+  for (const b of bl) if (b.type === 'table') { b.r = Math.min(b.r, ...b.rows.map(x => x.r)); b.c1 = Math.min(b.c1, ...b.rows.map(x => x.c1)); }
+  // charts
+  (B.meta.charts || []).forEach((ch, i) => { if (ch.s === s) bl.push({ type: 'chart', ch, idx: i, r: ch.row, c1: ch.col }); });
+  // ---------- classify text blocks into headers / notes
+  for (const b of bl) {
+    if (b.type !== 'text') continue;
+    const c = b.seg.texts[0], st = styles[c.st];
+    const txt = b.seg.texts.map(x => textOf(B, x)).join('  ');
+    const fill = st.bg && st.bg !== 'FFFFFF' && !INFILL.has(st.bg);
+    b.txt = txt;
+    b.isHdr = (st.b || fill) && txt.length <= 140 && b.seg.texts.length <= 2;
+    b.st = st;
+  }
+  // ---------- bands (side-by-side column blocks)
+  const colCount = {};
+  for (const b of bl) if (b.type === 'item' && b.seg.label) colCount[b.c1] = (colCount[b.c1] || 0) + 1;
+  let bands = Object.keys(colCount).map(Number).filter(c => colCount[c] >= 3).sort((a, b) => a - b);
+  for (const b of bl) if ((b.type === 'table' || (b.type === 'text' && b.isHdr)) && !bands.includes(b.c1)) {
+    // tables / headers far to the right of every band start their own band
+    if (bands.length && b.c1 > Math.max(...bands) + 2) bands.push(b.c1);
+  }
+  bands.sort((a, b) => a - b);
+  const bandOf = c => { let k = 0; for (let i = 0; i < bands.length; i++) if (c >= bands[i] - 0) k = i; return k; };
+  for (const b of bl) b.band = bands.length > 1 ? bandOf(b.c1) : 0;
+  // a chart goes right after the block that holds its data (Excel places them side by side, far from it)
+  const at = new Map();
+  for (const b of bl) {
+    const cells = b.type === 'item' ? [b.seg.label, ...b.seg.vals, ...b.seg.units] : b.type === 'table' ? b.rows.flatMap(sg => [sg.label, ...sg.vals, ...sg.units, ...sg.texts]) : [];
+    for (const c of cells) if (c) at.set(c.r * 1000 + c.c, b);
+  }
+  const lastRow = b => b.type === 'table' ? Math.max(b.r, ...b.rows.map(x => x.r)) : b.r;
+  for (const b of bl) if (b.type === 'chart') {
+    const hits = new Map();
+    const code = b.ch.groups.flatMap(g => g.series.map(x => x.y || '')).join(' ');
+    const hit = (r, c) => { const t = at.get(r * 1000 + c); if (t) hits.set(t, (hits.get(t) || 0) + 1); };
+    for (const m of code.matchAll(/B\.v\((\d+)\)/g)) { const id = +m[1]; if (Math.floor(id / 10000000) === s) hit(Math.floor(id % 10000000 / 1000), id % 1000); }
+    for (const m of code.matchAll(/B\.R\((\d+),(\d+),(\d+),(\d+),(\d+)\)/g)) {
+      if (+m[1] !== s) continue;
+      let n = 0; for (let r = +m[2]; r <= +m[4] && n < 400; r++) for (let c = +m[3]; c <= +m[5]; c++, n++) hit(r, c);
+    }
+    // the biggest cluster of referenced blocks (rows close together) wins; anchor after its last block
+    const hb = [...hits.keys()].sort((x, y) => x.r - y.r);
+    let cl = [], bestCl = [];
+    for (const t of hb) { if (cl.length && t.r - lastRow(cl[cl.length - 1]) > 3) cl = []; cl.push(t); if (cl.length > bestCl.length || (cl.length === bestCl.length && cl === bestCl)) bestCl = cl; }
+    const best = bestCl.length ? bestCl.reduce((a, t) => lastRow(t) >= lastRow(a) ? t : a) : null;
+    if (best) { b.anch = true; b.band = best.band; b.r = lastRow(best) + 0.01 + b.ch.col * 1e-5; b.c1 = best.c1; }
+  }
+  bl.sort((a, b) => a.band - b.band || a.r - b.r || a.c1 - b.c1);
+  // ---------- unlabeled helper tables -> aux
+  for (const b of bl) if (b.type === 'table') {
+    const anyText = b.hdr.length || b.rows.some(r => r.label || r.textOnly || r.units.length || r.notes.length);
+    b.aux = !anyText && !b.rows.some(r => r.vals.some(v => v.inp));
+  }
+  return bl;
+}
+
+// ------------------------------------------------------------------ calculator view
+let calc = null;   // { B, s, refs: [], charts: [] }
+async function showTool(it) {
+  const id = it.id;
+  STORE.touch({ k: 'c', id });
+  const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
+    const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
+  }, STORE.isFav(id) ? 'lit' : '');
+  setBar(it[lang], catName(it.cat), true, [favBtn]);
+  view.innerHTML = '<div id="toolbody" class="toolbody"></div>';
+  try { await TL.render(id, $('#toolbody'), { lang, toast, loadScript }); }
+  catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function showCalc(id, s, gridMode) {
+  const it = itemOf(id);
+  if (!it) { replaceRoute('#/'); return; }
+  if (it.tool) { current = null; calc = null; return showTool(it); }
+  setBar(it[lang], '', true, []);
+  if (!books[id + '_' + lang]) view.innerHTML = `<div class="loading"><div class="spin"></div>${esc(T('loading'))}</div>`;
+  let B;
+  try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x]) => x.state === 'visible');
+  { // the circuit tab goes right before the first tab with inputs
+    const k = visible.findIndex(([x]) => x.virt);
+    if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
+  }
+  if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible') {
+    s = LS.get('sheet_' + id, null);
+    if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible') {
+      const firstIn = visible.find(([x]) => x.cells.some(c => c[5] === 1));
+      s = firstIn ? firstIn[1] : visible[0][1];
+    }
+    history.replaceState({ d: depth() }, '', `#/c/${id}/${s}${gridMode ? '/g' : ''}`);
+  }
+  LS.set('sheet_' + id, s);
+  STORE.touch({ k: 'c', id, s });
+  const sh = B.meta.sheets[s];
+  const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
+    const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
+  }, STORE.isFav(id) ? 'lit' : '');
+  setBar(it[lang], sh.name, true, [favBtn, iconBtn(IC.book, T('deriv'), () => openDocFor(id)), iconBtn(IC.more, T('more'), () => calcMenu(id, s, gridMode))]);
+  // tabs
+  tabs.hidden = false;
+  const vi = visible.map(([, i]) => i);
+  tabs.innerHTML = visible.map(([x, i]) => `<button data-s="${i}" class="${i === s ? 'on' : ''}">${esc(x.name)}</button>`).join('');
+  tabs.querySelectorAll('button').forEach(b => b.onclick = () => { const ns = +b.dataset.s; if (ns !== s) replaceRoute(`#/c/${id}/${ns}${gridMode ? '/g' : ''}`, vi.indexOf(ns) > vi.indexOf(s) ? 1 : -1); });
+  const on = tabs.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  calc = { B, s, id, refs: [], charts: [], grid: gridMode, vi }; devIdx = 0; errIdx = 0;
+  if (B._last === undefined) B._last = LS.get('last_' + B.key, null);
+  view.innerHTML = '<div id="sheetbody"></div>';
+  renderSheet();
+}
+function calcMenu(id, s, gridMode) {
+  const B = calc.B;
+  openSheet(`<h4>${esc(itemOf(id)[lang])}</h4>
+    <button class="mi" data-a="grid">${icon(gridMode ? IC.form : IC.grid)}${esc(gridMode ? T('viewForm') : T('viewGrid'))}</button>
+    <button class="mi" data-a="reset">${icon(IC.reset)}${esc(T('reset'))}</button>
+    <button class="mi" data-a="keys">${icon(IC.pin)}${esc(T('keysEdit'))}</button>
+    <button class="mi" data-a="coll">${icon(IC.toc)}${esc(T('collapseAll'))}</button>
+    <button class="mi" data-a="exp">${icon(IC.form)}${esc(T('expandAll'))}</button>
+    ${hasSeries(B) ? `<div class="mi ser"><span>${esc(T('series'))}</span>${seriesSeg(B)}</div>` : ''}
+    <button class="mi" data-a="rep">${icon(IC.doc)}${esc(T('repSave'))}</button>
+    <button class="mi" data-a="ropen">${icon(IC.folder)}${esc(T('repOpen'))}</button>
+    <button class="mi" data-a="pin">${icon(IC.addHome)}${esc(T('pinHome'))}</button>`, sh => {
+    sh.querySelector('[data-a=rep]').onclick = () => reportDialog(B);
+    sh.querySelector('[data-a=ropen]').onclick = () => afterSheet(() => pickReport());
+    sh.querySelector('[data-a=coll]').onclick = () => afterSheet(() => setAllCollapsed(true));
+    sh.querySelector('[data-a=exp]').onclick = () => afterSheet(() => setAllCollapsed(false));
+    bindSeries(sh, true);
+    sh.querySelector('[data-a=grid]').onclick = () => afterSheet(() => replaceRoute(`#/c/${id}/${s}${gridMode ? '' : '/g'}`));
+    sh.querySelector('[data-a=reset]').onclick = () => afterSheet(() => {
+      if (!confirm(T('resetQ'))) return;
+      for (const t of B.growTables()) B.setRows(t, 0);
+      LS.set('rows_' + B.key, {});
+      for (const k of B.base.keys()) B.reset(k);
+      LS.set('in_' + B.key, {});
+      applySeries(B);
+      B.calc(); renderSheet(); toast(T('restored'));
+    });
+    sh.querySelector('[data-a=keys]').onclick = () => keysManage();
+    sh.querySelector('[data-a=pin]').onclick = () => { afterSheet(() => { }); pinToHome(id); };
+  });
+}
+function switchSheet(dir) {
+  if (!calc || !calc.vi) return;
+  const k = calc.vi.indexOf(calc.s) + dir;
+  if (k < 0 || k >= calc.vi.length) return;
+  replaceRoute(`#/c/${calc.id}/${calc.vi[k]}${calc.grid ? '/g' : ''}`, dir);
+}
+// swipe left/right on a calculator to change tab
+(function () {
+  let sx = 0, sy = 0, st = 0, ok = false;
+  view.addEventListener('touchstart', e => {
+    ok = !!calc && e.touches.length === 1 && !e.target.closest('.tblw,.gridw,.chart,input,select,textarea');
+    if (!ok) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  view.addEventListener('touchend', e => {
+    if (!ok || !calc) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2.2 * Math.abs(dy) && Date.now() - st < 700) switchSheet(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
+
+// ---- key results (pinned by the user, or picked automatically)
+function keysOf(B) { return LS.get('keys_' + B.key, null); }
+const KEYW = [
+  [4, /overall voltage gain|ganho (de tens[aã]o )?total|ganho global/],
+  [3, /actual voltage gain|ganho (de tens[aã]o )?real|closed.loop gain|ganho em malha fechada/],
+  [2.5, /voltage gain|ganho de tens[aã]o|^gain\b|^ganho\b/],
+  [3, /-3 ?db|bandwidth|largura de banda|\bbanda\b|cut.?off|frequ[eê]ncia de corte|\bfc\b|f_?c\b|polo dominante|dominant/],
+  [3, /actual input resistance|resist[eê]ncia de entrada real|input impedance|imped[aâ]ncia de entrada/],
+  [2, /^ac output resistance|resist[eê]ncia de sa[ií]da ca|^output resistance|^resist[eê]ncia de sa[ií]da|output impedance|imped[aâ]ncia de sa[ií]da/],
+  [2.5, /efficiency|efici[eê]ncia|^η/],
+  [2, /total power|pot[eê]ncia total|dissipated power|pot[eê]ncia dissipada|power dissipat|perdas totais|total loss/],
+  [3, /thermal resistance|resist[eê]ncia t[eé]rmica|^r[θϑ]|^(estimated )?junction temperature|^temperatura (da|de) jun[cç][aã]o|junction temperature \(est|temperatura de jun[cç][aã]o estimada/],
+  [3, /noise figure|figura de ru[ií]do|\bnf\b|snr/],
+  [2, /dropout|ripple|ondula[cç][aã]o|voltage drop|queda de tens[aã]o|output voltage|tens[aã]o de sa[ií]da/],
+  [2, /inductance|indut[aâ]ncia|\bq\b|fator de qualidade|quality factor|turns|espiras|cross.?section|se[cç][aã]o|bitola|ampacity|capacidade de condu[cç][aã]o/],
+  [1.5, /^resistance|^resist[eê]ncia|current\b|corrente/],
+  [-3, /constant|carga do el[eé]tron|electron charge|boltzmann|kelvin|compar|check|checar|verificar|variation|varia[cç][aã]o|minimum|maximum|m[ií]nim|m[aá]xim|feedback|realimenta|without|sem os|approx|aprox/],
+];
+function autoKeys(B, blocks, sIdx) {
+  const pick = []; for (const c of autoCands(B, blocks, sIdx).sort((a, b) => b.sc - a.sc || a.i - b.i)) { if (pick.length >= 4) break; if (!pick.some(p => p.ll === c.ll)) pick.push(c); }
+  return pick.sort((a, b) => a.i - b.i).map(x => x.k);
+}
+// on an input-heavy tab, look for the calculator's headline results across every tab (summary tabs first)
+function autoKeysWide(B, blocks, sIdx) {
+  const nIn = blocks.filter(b => b.type === 'item' && b.seg.vals.some(v => v.inp)).length;
+  if (nIn < 3) return autoKeys(B, blocks, sIdx);
+  if (B._wide) return B._wide;
+  let all = [];
+  B.meta.sheets.forEach((sh, s) => {
+    if (sh.state !== 'visible') return;
+    const bonus = /leia|read ?me|painel|panel|resumo|summary|dashboard|mini.?datasheet|memorial|valida/i.test(sh.name) ? 1.5 : 0;
+    const bl = s === sIdx ? blocks : analyze(B, s);
+    for (const c of autoCands(B, bl, s)) { c.sc += bonus + (s === sIdx ? 0.5 : 0); c.i += s * 100000; all.push(c); }
+  });
+  const pick = []; for (const c of all.sort((a, b) => b.sc - a.sc || a.i - b.i)) { if (pick.length >= 4) break; if (!pick.some(p => p.ll === c.ll)) pick.push(c); }
+  return B._wide = pick.sort((a, b) => a.i - b.i).map(x => x.k);
+}
+function autoCands(B, blocks, sIdx) {
+  const cands = []; let hdr = '';
+  blocks.forEach((b, i) => {
+    if (b.type === 'text' && b.isHdr) { hdr = b.txt.toLowerCase(); return; }
+    if (b.type !== 'item' || !b.seg.label || !b.seg.vals.length) return;
+    const v = b.seg.vals[0]; if (v.inp) return;
+    const lab = textOf(B, b.seg.label); if (!lab) return;
+    const st = B.meta.styles[v.st] || {}, lst = B.meta.styles[b.seg.label.st] || {};
+    const val = B.v(v.id), ll = lab.toLowerCase().trim();
+    const status = statusClass(typeof val === 'string' ? val : null, lab) || cfStyle(B, v, sIdx);
+    let sc = 0;
+    if (st.bg && /^(EFF7EF|E2EFDA|C6EFCE|D9EAD3|EAF6EC|E8F4EE|DFF0D8)$/.test(st.bg)) sc += 2;
+    if (st.b) sc += 1.5; if (lst.b) sc += 1;
+    if (/^[►▶▸→]/.test(lab)) sc += 3;
+    if (status) sc += /veredito|verdict|situa[cç][aã]o|status|overall|geral|resultado|will it clip|grampear|satura/.test(ll) ? 4 : 1.5;
+    let kw = 0; for (const [w, re] of KEYW) if (re.test(ll)) { if (w < 0) sc += w; else kw = Math.max(kw, w); }
+    sc += kw;
+    if (/minimum|maximum|m[ií]nim|m[aá]xim|iter|auxiliar|helper/.test(hdr)) sc -= 3;
+    if (typeof val !== 'number' && !status) sc -= 3;
+    if (typeof val === 'number' && !isFinite(val)) sc -= 3;
+    if (sc >= 2) cands.push({ sc, i, k: keyOfSeg(B, b.seg), ll });
+  });
+  return cands;
+}
+function keyOfSeg(B, sg) {
+  const v = sg.vals[0];
+  const su = segUnit(B, sg);
+  return { id: v.id, r: v.r, c: v.c, nf: v.nf, st: v.st, l: su.lab.replace(/^[►▶▸→]\s*/, ''), u: su.unit };
+}
+let pendingCid = null;
+function keysList(B, blocks) {
+  const user = keysOf(B);
+  return user !== null ? user : (blocks ? autoKeysWide(B, blocks, calc.s) : (calc.keys || []));
+}
+function renderKeys(B, blocks) {
+  const kb = $('#keys');
+  const ks = keysList(B, blocks);
+  calc.keys = ks;
+  if (!ks.length || calc.grid) { kb.hidden = true; kb.innerHTML = ''; return; }
+  kb.hidden = false;
+  kb.innerHTML = ks.map((k, i) => `<button class="kc" data-i="${i}"><small>${mathLab(k.l)}</small><span><b class="kv"></b><i class="ku"></i></span></button>`).join('') + `<button class="kc add" aria-label="${esc(T('keysEdit'))}">${icon(IC.edit)}</button>`;
+  kb.querySelector('.add').onclick = () => keysManage();
+  kb.querySelectorAll('.kc:not(.add)').forEach(b => {
+    let timer = null, long = false;
+    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } keyMenu(+b.dataset.i); }, 480); });
+    const cancel = () => clearTimeout(timer);
+    b.addEventListener('pointerup', cancel); b.addEventListener('pointercancel', cancel); b.addEventListener('pointerleave', cancel);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.onclick = () => { if (long) { long = false; return; } gotoKey(calc.keys[+b.dataset.i]); };
+  });
+}
+function gotoKey(k) {
+  const ks = Math.floor(k.id / 10000000);
+  const el = document.querySelector(`#sheetbody [data-cid="${k.id}"]`);
+  if (ks !== calc.s) { pendingCid = k.id; replaceRoute(`#/c/${calc.id}/${ks}`, 1); return; }
+  if (!el) return;
+  for (let sec; (sec = el.closest('.coll'));) toggleColl(sec, false);
+  const row = el.closest('.it') || el; row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); pulseHint(row);
+}
+function keyValText(B, k) { const v = B.v(k.id), si = fmtSI(B, v, k.nf), un = (k.u || '').trim(); return (si.num + ' ' + (si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un))).trim(); }
+function setKeys(B, list) { LS.set('keys_' + B.key, list); calc.keys = list; renderKeys(B, null); refreshKeys(B); }
+function keyMenu(i) {
+  const B = calc.B, k = calc.keys[i]; if (!k) return;
+  openSheet(`<div class="sh-hd"><div><b>${esc(k.l || '—')}</b><small>${esc(keyValText(B, k))}</small></div></div>
+    <button class="mi" data-a="go">${icon(IC.open)}${esc(T('goTo'))}</button>
+    <button class="mi" data-a="rm">${icon(IC.close)}${esc(T('unpinKey'))}</button>
+    <button class="mi" data-a="clr">${icon(IC.trash)}${esc(T('keysClear'))}</button>`, s => {
+    s.querySelector('[data-a=go]').onclick = () => afterSheet(() => gotoKey(k));
+    s.querySelector('[data-a=rm]').onclick = () => afterSheet(() => { setKeys(B, calc.keys.filter((_, j) => j !== i)); toast(T('keyRemoved')); });
+    s.querySelector('[data-a=clr]').onclick = () => afterSheet(() => { setKeys(B, []); toast(T('keysCleared')); });
+  });
+}
+function keysManage() {
+  const B = calc.B, ks = calc.keys || [];
+  openSheet(`<h4>${esc(T('keysEdit'))}</h4>
+    ${ks.length ? ks.map((k, i) => `<div class="krow"><span><b>${esc(k.l || '—')}</b><small>${esc(keyValText(B, k))}</small></span><button class="ic" data-rm="${i}" aria-label="${esc(T('unpinKey'))}">${icon(IC.close)}</button></div>`).join('') : `<div class="hint">${esc(T('keysEmpty'))}</div>`}
+    <div class="hint">${icon(IC.pin)}${esc(T('keyHint'))}</div>
+    ${ks.length ? `<button class="mi" data-a="clr">${icon(IC.trash)}${esc(T('keysClear'))}</button>` : ''}
+    ${keysOf(B) !== null ? `<button class="mi" data-a="auto">${icon(IC.reset)}${esc(T('keysAuto'))}</button>` : ''}`, s => {
+    s.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { setKeys(B, ks.filter((_, j) => j !== +b.dataset.rm)); keysManage(); });
+    const c = s.querySelector('[data-a=clr]'); if (c) c.onclick = () => afterSheet(() => { setKeys(B, []); toast(T('keysCleared')); });
+    const a = s.querySelector('[data-a=auto]'); if (a) a.onclick = () => afterSheet(() => { localStorage.removeItem('keys_' + B.key); B._wide = null; renderSheet(); toast(T('done')); });
+  });
+}
+function refreshKeys(B) {
+  if (!calc.keys || !calc.keys.length) return;
+  $('#keys').querySelectorAll('.kc:not(.add)').forEach(b => {
+    const k = calc.keys[+b.dataset.i]; if (!k) return;
+    const v = B.v(k.id), si = fmtSI(B, v, k.nf);
+    const un = (k.u || '').trim();
+    const kc = { r: k.r, c: k.c };
+    const cf = cfStyle(B, kc, Math.floor(k.id / 10000000));
+    const err = XL.isErr(v) && v.c !== '#N/A';
+    const sc = err ? 'warn' : statusClass(typeof v === 'string' ? v : null, k.l);
+    b.className = 'kc' + (!cf && sc ? ' ' + sc : '');
+    b.style.background = cf && cf.bg ? '#' + cf.bg : ''; b.style.borderColor = cf && cf.bg ? '#' + cf.bg : '';
+    b.style.color = cf ? (cf.fg ? '#' + cf.fg : (cf.bg && isDark(cf.bg) ? '#fff' : '#1d232b')) : '';
+    b.querySelector('small').style.color = cf ? 'inherit' : '';
+    b.querySelector('small').textContent = fixTxt(B, k.l);
+    b.querySelector('.kv').textContent = err ? (v.c === '#DIV/0!' ? T('divZero') : T('undef')) : fixTxt(B, si.num);
+    const ut = err ? '' : si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un);
+    b.querySelector('.ku').textContent = ut;
+  });
+}
+function resultMenu(row) {
+  const B = calc.B;
+  const vEl = row.querySelector('.v[data-k]'); if (!vEl) return;
+  const c = calc.refs[+vEl.dataset.k].c;
+  const lab = (row.querySelector('.lb') ? row.querySelector('.lb').childNodes[0].textContent : '').trim();
+  const unitEl = row.querySelector('.u');
+  const ks = (calc.keys || []).slice();
+  const pinned = ks.some(k => k.id === c.id);
+  const valTxt = (vEl.textContent + ' ' + (unitEl && !unitEl.hidden ? unitEl.textContent : '')).trim();
+  openSheet(`<div class="sh-hd"><div><b>${esc(lab || '—')}</b><small>${esc(valTxt)}</small></div></div>
+    <button class="mi" data-a="pin">${icon(pinned ? IC.close : IC.pin)}${esc(pinned ? T('unpinKey') : T('pinKey'))}</button>
+    <button class="mi" data-a="copy">${icon(IC.copy)}${esc(T('copy'))}</button>`, s => {
+    s.querySelector('[data-a=pin]').onclick = () => {
+      let list = ks.filter(k => k.id !== c.id);
+      if (!pinned) list.push({ id: c.id, r: c.r, c: c.c, nf: c.nf, st: c.st, l: lab, u: unitEl ? unitEl.dataset.unit || '' : '' });
+      afterSheet(() => { setKeys(B, list); toast(pinned ? T('keyRemoved') : T('keyAdded')); });
+    };
+    s.querySelector('[data-a=copy]').onclick = () => {
+      const done = () => toast(T('copied'));
+      if (navigator.clipboard) navigator.clipboard.writeText(valTxt).then(done, done); else done();
+      afterSheet(() => { });
+    };
+  });
+}
+
+// ---- collapsible sections (state per calculator tab)
+function collKey() { return 'coll_' + calc.B.key + '_' + calc.s; }
+// section key must not change when the E12/E24 choice rewrites the header text
+function ckOf(t) { return String(t).replace(/\bE(12|24)\b/g, 'E*'); }
+function collSet() { return new Set(LS.get(collKey(), [])); }
+function toggleColl(el, force) {
+  const on = force === undefined ? !el.classList.contains('coll') : force;
+  el.classList.toggle('coll', on);
+  const st = collSet(); if (on) st.add(el.dataset.ck); else st.delete(el.dataset.ck);
+  LS.set(collKey(), [...st]);
+  if (!on) { alignUnits(el.parentElement || el); for (const x of calc.charts) if (el.contains(x.el)) x.ch.draw(); }
+}
+function setAllCollapsed(on) {
+  const els = [...document.querySelectorAll('#sheetbody [data-ck]')];
+  els.forEach(el => el.classList.toggle('coll', on));
+  LS.set(collKey(), on ? els.map(e => e.dataset.ck) : []);
+  if (!on) { alignUnits($('#sheetbody')); for (const x of calc.charts) x.ch.draw(); }
+}
+
+// ---- series selector (E12 / E24)
+function seriesSeg(B) {
+  const cur = B._ser || 'E24';
+  return `<span class="seg mini" onclick="event.stopPropagation()">${['E12', 'E24'].map(s => `<button data-ser="${s}" class="${s === cur ? 'on' : ''}">${s}</button>`).join('')}</span>`;
+}
+function bindSeries(root, inSheet) {
+  root.querySelectorAll('[data-ser]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const B = calc.B, v = b.dataset.ser;
+    if ((B._ser || 'E24') === v) return;
+    LS.set('eser_' + B.id, v);
+    for (const L of ['pt', 'en']) { const o = books[B.id + '_' + L]; if (o) { applySeries(o); o.calc(); o._wide = null; } }
+    const go = () => { renderSheet(); toast(T('seriesSet')(v)); };
+    if (inSheet) afterSheet(go); else go();
+  });
+}
+
+// ---- long texts (how-to tabs, notes): steps, bullets, short headings and paragraphs instead of one big cell
+// prose with its equations typeset (js/math.js); display = false keeps a whole-line equation inline (labels)
+function inl(s, display) { return window.MathText ? MathText.mathify(s, inlPlain, display) : inlPlain(s); }
+const mathLab = s => window.MathText ? MathText.mathify(s, esc, false) : esc(s);
+function inlPlain(s) {
+  return esc(s).replace(/&quot;([^&]{2,110}?)&quot;/g, '<q>$1</q>').replace(/“([^”]{2,110}?)”/g, '<q>$1</q>')
+    .replace(/(https?:\/\/[^\s)<]*[^\s)<.,;:!?])/g, '<a class="url" href="$1" target="_blank" rel="noopener">$1</a>');
+}
+// the workbooks wrap long paragraphs by hand at ~100 columns: join those soft breaks back, keep real ones
+function unwrap(txt) {
+  const raw = String(txt).split(/\n/), out = [];
+  const isItem = l => /^(\d{1,2}\s*[-–—.)]\s|[-•·*▪►]\s)/.test(l);
+  let prevBlank = true;
+  for (const r of raw) {
+    const l = r.trim();
+    if (!l) { prevBlank = true; continue; }
+    const last = out[out.length - 1];
+    const caps = x => x.length <= 70 && x === x.toUpperCase() && /[A-ZÀ-Ý]{3}/.test(x);
+    const soft = last !== undefined && !prevBlank && !isItem(l) && !caps(l) && !caps(last) && (!/[.:;!?…]["”’)]?$/.test(last) || (/^\s{2,}\S/.test(r) && (isItem(last) || /^[a-zà-ÿ]/.test(l))));
+    if (soft) out[out.length - 1] = last + ' ' + l; else out.push(l);
+    prevBlank = false;
+  }
+  return out;
+}
+function richText(txt) {
+  const lines = unwrap(txt);
+  let h = '', list = null;
+  const closeList = () => { if (list) { h += `</${list}>`; list = null; } };
+  for (const l of lines) {
+    let m;
+    if ((m = l.match(/^(\d{1,2})\s*[-–—.)]\s+(.+)$/))) {
+      if (list !== 'ol') { closeList(); h += '<ol class="steps">'; list = 'ol'; }
+      const t = m[2].match(/^([^.:!?"]{3,80}?):\s+(.+)$/);
+      h += `<li><span class="n">${m[1]}</span><div>${t ? `<b>${inl(t[1])}</b> ${inl(t[2])}` : inl(m[2])}</div></li>`;
+      continue;
+    }
+    if ((m = l.match(/^[-•·*▪►]\s+(.+)$/))) { if (list !== 'ul') { closeList(); h += '<ul class="bul">'; list = 'ul'; } h += `<li>${inl(m[1])}</li>`; continue; }
+    closeList();
+    if (l.length <= 70 && (/:$/.test(l) || (l === l.toUpperCase() && /[A-ZÀ-Ý]{3}/.test(l)))) { h += `<h5>${inl(l.replace(/:$/, ''))}</h5>`; continue; }
+    h += `<p>${inl(l)}</p>`;
+  }
+  closeList();
+  return h;
+}
+const isLongTxt = t => /\n/.test(t) || t.length > 180;
+
+// ---- read-me / how-to / notes tabs: the whole text in sheet order, divided into cards (not form sections)
+const DOC_NAME = /^\s*\d*\s*[-–.]?\s*(leia[- ]?me|read[- ]?me|como usar|how to use|instru[cç]|instructions|sobre|about|notas?|notes|observa[cç]|teoria|theory|refer[eê]ncias|references|in[ií]cio|home)\b/i;
+function docMode(B, s, blocks) {
+  const infoOnly = !blocks.some(b => b.type === 'item' || b.type === 'table' || b.type === 'chart');
+  if (infoOnly) return true;
+  if (!DOC_NAME.test(B.meta.sheets[s].name)) return false;
+  // a named read-me still counts only if it has nothing to type (computed summaries are fine)
+  const M = sheetModel(B, s);
+  for (const row of M.rows) for (const c of row) { if (!c.inp) continue; const v = c.f ? B.v(c.id) : B.consts.get(c.id); if (typeof v === 'number') return false; }
+  return true;
+}
+function nameOnly(t, name) {
+  const n = x => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\d+\s*[-–.]?\s*/, '').replace(/[:.\s]+$/, '').trim();
+  return t.length <= 40 && n(t) === n(name);
+}
+function renderDoc(B, s) {
+  const M = sheetModel(B, s), styles = B.meta.styles;
+  const out = ['<div class="info rdoc">'];
+  const sheetIdx = ttl => {
+    const norm = x => x.toLowerCase().replace(/^\d+\s*[-–.]?\s*/, '').trim();
+    return B.meta.sheets.findIndex((sh, k) => k !== s && sh.state === 'visible' && (norm(sh.name) === norm(ttl) || sh.name.toLowerCase() === ttl.toLowerCase().trim()));
+  };
+  const val = c => { const v = c.f ? B.v(c.id) : B.consts.get(c.id); return typeof v === 'string' ? fixTxt(B, v) : fmt(B, v, c.nf); };
+  let card = null, cardKind = '', hero = false, subOk = false;
+  const flush = () => { if (card) { out.push(`<div class="sec ${cardKind}">${card.join('')}</div>`); card = null; cardKind = ''; } };
+  const put = (kind, html) => { if (cardKind !== kind) { flush(); card = []; cardKind = kind; } card.push(html); };
+  const isHeadSt = st => st.b || (st.bg && st.bg !== 'FFFFFF' && isDark(st.bg)) || (st.sz && st.sz >= 13);
+  let paras = 0, pairs = 0;
+  for (const row of M.rows) {
+    const cells = row.map(c => ({ c, t: String(val(c) ?? '').trim(), st: styles[c.st] || {} })).filter(x => x.t);
+    if (!cells.length) continue;
+    const num = cells.find(x => { const v = x.c.f ? B.v(x.c.id) : B.consts.get(x.c.id); return typeof v === 'number'; });
+    if (num) {
+      // a computed summary line: label · live value · unit
+      subOk = false;
+      const lab = cells.find(x => x !== num && x.c.c < num.c.c), after = cells.find(x => x.c.c > num.c.c);
+      const un = after && after.t.length <= 12 && looksUnit(after.t) ? after.t : '';
+      const k = cellRef(B, num.c, 'out');
+      put('its', `<div class="it tap"><div class="lb">${esc(lab ? lab.t : '')}</div><div class="vv"><span class="v" data-k="${k}" data-cid="${num.c.id}"></span><span class="u" data-unit="${esc(un)}">${esc(un)}</span></div></div>`);
+      continue;
+    }
+    if (cells.length === 1) {
+      const { t, st } = cells[0];
+      const long = isLongTxt(t) || t.length > 110;
+      // a first line that only repeats the tab's name ("Notas" on the Notas tab) is redundant
+      if (out.length === 1 && !card && nameOnly(t, B.meta.sheets[s].name)) continue;
+      if (subOk && hero && !long && t.length > 40 && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${esc(t)}</p>`); continue; }
+      if (!long && isHeadSt(st)) {
+        if (!hero) { flush(); hero = true; subOk = true; out.push(`<h3 class="ih">${icon(IC.info)}<span>${esc(t)}</span></h3>`); continue; }
+        flush(); subOk = false; out.push(`<h4 class="ih2">${mathLab(t)}</h4>`); continue;
+      }
+      if (subOk && hero && !long && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${esc(t)}</p>`); continue; }
+      subOk = false;
+      // "TITLE IN CAPS\n\nbody" → its own heading + card
+      const m = t.match(/^([^\n]{3,90})\n\s*\n([\s\S]+)$/);
+      if (m && (m[1] === m[1].toUpperCase() && /[A-ZÀ-Ý]/.test(m[1]) || /:$/.test(m[1]))) {
+        flush(); out.push(`<h4 class="ih2">${esc(m[1].replace(/:$/, '').charAt(0) + m[1].replace(/:$/, '').slice(1).toLowerCase())}</h4>`);
+        put('rtc', richText(m[2])); flush(); paras++; continue;
+      }
+      put('rtc', long ? richText(t) : `<p>${inl(t)}</p>`); paras++; continue;
+    }
+    subOk = false;
+    // two or more cells: title + description (or legend swatch + meaning)
+    const [a, ...rest] = cells;
+    const desc = rest.map(x => inl(x.t)).join('<br>');
+    if (a.st.bg && a.st.bg !== 'FFFFFF' && a.t.length <= 14) {
+      const fg = isDark(a.st.bg) ? '#fff' : '#1d232b';
+      put('dl', `<div class="dli lg"><b class="sw" style="background:#${a.st.bg};color:${fg}">${esc(a.t)}</b><span>${desc}</span></div>`); pairs++; continue;
+    }
+    const tgt = a.t.length <= 60 ? sheetIdx(a.t) : -1;
+    put('dl', `<div class="dli${tgt >= 0 ? ' go' : ''}"${tgt >= 0 ? ` data-go="${tgt}"` : ''}><b>${esc(a.t)}</b><span>${desc}</span>${tgt >= 0 ? `<i class="chev">${icon(IC.chev)}</i>` : ''}</div>`); pairs++;
+  }
+  flush();
+  out.push('</div>');
+  let html = out.join('');
+  // a single short note (Observações / Notes) reads better as a callout
+  if (paras === 1 && !pairs) { const m = html.match(/<div class="sec rtc">([\s\S]*)<\/div><\/div>$/); if (m && m[1].length < 1400 && !/class="steps"/.test(m[1])) html = html.replace(m[0], `<div class="callout">${icon(IC.bulb)}<div>${m[1]}</div></div></div>`); }
+  return html;
+}
+// ---- circuit tab: the workbook's pictures, grouped by the tab they sit on
+function renderImages(B) {
+  const ims = B.meta.images || [], groups = [];
+  for (const im of ims) { let g = groups[groups.length - 1]; if (!g || g.s !== im.s) groups.push(g = { s: im.s, ims: [] }); g.ims.push(im); }
+  const many = groups.length > 1;
+  return '<div class="circ">' + groups.map(g => {
+    const sh = B.meta.sheets[g.s], vis = sh && sh.state === 'visible';
+    const head = many ? `<h4 class="ih2${vis ? ' go' : ''}"${vis ? ` data-go="${g.s}"` : ''}>${esc(sh ? sh.name : '')}${vis ? `<i class="chev">${icon(IC.chev)}</i>` : ''}</h4>` : '';
+    return head + g.ims.map(im => {
+      const m = /^img\/circ\/(.+)\.svg$/.exec(im.src);
+      if (!m) return `<figure><img src="${esc(im.src)}" width="${im.w}" height="${im.h}" loading="lazy" alt=""></figure>`;
+      if (!window.CIRC) { loadCirc().then(() => { if (calc && calc.B === B && document.contains($('#sheetbody'))) renderSheet(); }); return `<figure class="svgf" style="aspect-ratio:${im.w}/${im.h}"></figure>`; }
+      return `<figure class="svgf">${CIRC[m[1]] || ''}</figure>`;
+    }).join('');
+  }).join('') + '</div>';
+}
+// drawn circuits: one script with every SVG, inlined so they follow the theme and show live component values
+let circLoading = null;
+function loadCirc() {
+  return window.CIRC ? Promise.resolve() : circLoading || (circLoading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'img/circ/circ.js'; sc.onload = ok; sc.onerror = () => { circLoading = null; no(); }; document.head.appendChild(sc); }));
+}
+function engVal(B, v, u, d = 3) {
+  if (typeof v !== 'number' || !isFinite(v)) return '—';
+  const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+  let k = v === 0 ? 3 : P.findIndex(([m]) => Math.abs(v) >= m * 0.9995); if (k < 0) k = P.length - 1;
+  let n = +(v / P[k][0]).toPrecision(d);
+  if (Math.abs(n) >= 1000 && k > 0) { k--; n = +(v / P[k][0]).toPrecision(d); }
+  return String(n).replace('.', B.lang === 'pt' ? ',' : '.') + '\u2009' + P[k][1] + u;
+}
+function fillCirc(B, root) {
+  root.querySelectorAll('text[data-cell]').forEach(t => { const [s, r, c] = t.dataset.cell.split(':').map(Number); t.textContent = engVal(B, B.v(XL.cid(s, r, c)), t.dataset.u); });
+  root.querySelectorAll('svg[data-net]').forEach(sv => {
+    let op = null;
+    try { op = circOp(B, JSON.parse(sv.dataset.net)); } catch (e) { op = null; }
+    sv.querySelectorAll('text[data-m]').forEach(t => {
+      const r = op && op.res[t.dataset.m] && op.res[t.dataset.m][t.dataset.k];
+      t.querySelectorAll('[data-q]').forEach(q => { q.textContent = engVal(B, r ? r[q.dataset.q] : NaN, q.dataset.q === 'v' ? 'V' : 'A', q.dataset.q === 'v' && Math.abs(r ? r.v : 0) >= 10 ? 4 : 3); });   // 10 mV steps from 10 V up, so the drops along a path add up to the supply
+    });
+    sv.querySelectorAll('[data-fq]').forEach(t => { if (op) t.textContent = engVal(B, op.f, 'Hz'); });
+  });
+}
+// ---- voltage and current on every part of a drawn amplifier: nodal analysis of its netlist
+// DC: the sheet's quiescent currents drive the bias network (capacitors open); AC: small-signal model (gm, rπ, ro) at a mid-band frequency, peak values
+function cSolve(A, z) {
+  const n = z.length;
+  const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const div = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  const ab = a => Math.hypot(a[0], a[1]);
+  for (let k = 0; k < n; k++) {
+    let p = k; for (let i = k + 1; i < n; i++) if (ab(A[i][k]) > ab(A[p][k])) p = i;
+    if (!(ab(A[p][k]) > 1e-300)) return null;
+    [A[k], A[p]] = [A[p], A[k]]; [z[k], z[p]] = [z[p], z[k]];
+    for (let i = k + 1; i < n; i++) {
+      const f = div(A[i][k], A[k][k]); if (!f[0] && !f[1]) continue;
+      for (let j = k; j < n; j++) { const t = mul(f, A[k][j]); A[i][j] = [A[i][j][0] - t[0], A[i][j][1] - t[1]]; }
+      const t = mul(f, z[k]); z[i] = [z[i][0] - t[0], z[i][1] - t[1]];
+    }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = z[i];
+    for (let j = i + 1; j < n; j++) { const t = mul(A[i][j], x[j]); s = [s[0] - t[0], s[1] - t[1]]; }
+    x[i] = div(s, A[i][i]);
+  }
+  return x.every(v => isFinite(v[0]) && isFinite(v[1])) ? x : null;
+}
+function circOp(B, net) {
+  const g = rc => { const v = B.v(XL.cid(2, rc[0], rc[1])); return typeof v === 'number' && isFinite(v) ? v : NaN; };
+  const nodes = {}; let nn = 0;
+  const ni = n => n === '0' ? -1 : n in nodes ? nodes[n] : (nodes[n] = nn++);
+  const E = net.e.map(x => ({ ...x, ix: x.n.map(ni), val: x.v ? g(x.v) : NaN, P: Object.fromEntries(Object.entries(x.p || {}).map(([k, rc]) => [k, g(rc)])) }));
+  const fmin = g(net.f), f = Math.max(1000, isFinite(fmin) ? 10 * fmin : 0), w = 2 * Math.PI * f;
+  const res = {};
+  const put = (k, ac, v, i) => { (res[k] || (res[k] = {}))[ac ? 'ac' : 'dc'] = { v, i }; };
+  for (const ac of [false, true]) {
+    let nb = 0;
+    for (const x of E) x.br = x.t === 'V' || x.t === 'S' || (!ac && x.t === 'Q' && x.dc === 'beta') ? nn + nb++ : -1;
+    const N = nn + nb, A = Array.from({ length: N }, () => Array.from({ length: N }, () => [0, 0])), z = Array.from({ length: N }, () => [0, 0]);
+    let ok = true;
+    const add = (i, j, re, im = 0) => { if (!isFinite(re) || !isFinite(im)) ok = false; else if (i >= 0 && j >= 0) { A[i][j][0] += re; A[i][j][1] += im; } };
+    const Y = (a, b, re, im = 0) => { add(a, a, re, im); add(b, b, re, im); add(a, b, -re, -im); add(b, a, -re, -im); };
+    const inj = (i, I) => { if (!isFinite(I)) ok = false; else if (i >= 0) z[i][0] += I; };   // current pushed into node i
+    const vsrc = (p, n, k, V) => { add(p, k, 1); add(n, k, -1); add(k, p, 1); add(k, n, -1); if (!isFinite(V)) ok = false; z[k][0] = V; };
+    const vccs = (a, b, cp, cn, G) => { add(a, cp, G); add(a, cn, -G); add(b, cp, -G); add(b, cn, G); };   // G·(v_cp − v_cn) flowing a → b inside the part
+    for (const x of E) {
+      const [a, b, c] = x.ix, P = x.P;
+      if (x.t === 'R') Y(a, b, 1 / x.val);
+      else if (x.t === 'C') { if (ac) Y(a, b, 0, w * x.val); }
+      else if (x.t === 'V') vsrc(a, b, x.br, ac ? 0 : x.val);
+      else if (x.t === 'S') vsrc(a, b, x.br, ac ? x.val : 0);
+      else if (x.t === 'Q') {          // n = collector, base, emitter
+        if (ac) { Y(b, c, 1 / P.rpi); Y(a, c, 1 / P.ro); vccs(a, c, b, c, P.gm); }
+        else if (x.dc === 'beta') { vsrc(b, c, x.br, P.vbe); add(a, x.br, P.beta); add(c, x.br, -P.beta); }
+        else { inj(a, -P.ic); inj(c, P.ic); inj(b, -P.ib); inj(c, P.ib); }
+      } else if (x.t === 'M') {        // n = drain, gate, source
+        if (ac) { Y(a, c, 1 / P.ro); vccs(a, c, b, c, P.gm); }
+        else { inj(a, -P.id); inj(c, P.id); }
+      }
+    }
+    const X = ok && cSolve(A, z); if (!X) continue;
+    const V = i => i < 0 ? [0, 0] : X[i], sub = (p, q) => [p[0] - q[0], p[1] - q[1]], mag = p => Math.hypot(p[0], p[1]);
+    for (const x of E) {
+      const [a, b, c] = x.ix, P = x.P;
+      if (x.t === 'R') { const v = sub(V(a), V(b)); put(x.k, ac, mag(v), mag(v) / x.val); }
+      else if (x.t === 'C') { const v = sub(V(a), V(b)); put(x.k, ac, mag(v), ac ? mag(v) * w * x.val : 0); }
+      else if (x.t === 'V' || x.t === 'S') put(x.k, ac, mag(sub(V(a), V(b))), mag(X[x.br]));
+      else {
+        const vo = sub(V(a), V(c)), vin = sub(V(b), V(c));
+        let i;
+        if (ac) i = mag([P.gm * vin[0] + vo[0] / P.ro, P.gm * vin[1] + vo[1] / P.ro]);
+        else i = x.t === 'M' ? P.id : x.dc === 'beta' ? Math.abs(P.beta * X[x.br][0]) : P.ic;
+        put(x.k, ac, mag(vo), i);
+      }
+    }
+    // round-off residue (an AC-grounded node shows "0,0001 pV"): zero below a billionth of the largest value
+    const mx = q => Math.max(...Object.values(res).map(r => r[ac ? 'ac' : 'dc'] ? r[ac ? 'ac' : 'dc'][q] : 0));
+    const lim = { v: mx('v') * 1e-9, i: mx('i') * 1e-9 };
+    for (const r of Object.values(res)) { const o = r[ac ? 'ac' : 'dc']; if (o) for (const q of ['v', 'i']) if (o[q] < lim[q]) o[q] = 0; }
+  }
+  return { f, res };
+}
+function bindImages(body) {
+  fillCirc(calc.B, body);
+  body.querySelectorAll('figure.svgf svg').forEach(sv => sv.onclick = () => zoomView(sv.cloneNode(true), true));
+  body.querySelectorAll('[data-go]').forEach(h => h.onclick = () => replaceRoute(`#/c/${calc.id}/${h.dataset.go}`, 1));
+  body.querySelectorAll('figure img').forEach(img => img.onclick = () => {
+    const im = new Image(); im.alt = ''; im.src = img.getAttribute('src'); zoomView(im, false);
+  });
+}
+// full-screen view of a drawing: two fingers pinch the zoom (ctrl + wheel on a desktop), one finger pans, a tap or Back closes it
+function zoomView(el, svg) {
+  const ov = document.createElement('div'); ov.className = 'imgzoom' + (svg ? ' svgz' : '');
+  ov.appendChild(el); document.body.appendChild(ov); zoomView.ov = ov;
+  const vb = svg && el.viewBox && el.viewBox.baseVal;
+  const ratio = () => vb && vb.width ? vb.height / vb.width : (el.naturalWidth ? el.naturalHeight / el.naturalWidth : 0.6);
+  let W = 0, lo = 0, hi = 0, pin = null, quiet = 0;
+  const setW = (w, px, py) => {
+    const r = el.getBoundingClientRect(), fx = r.width ? (px - r.left) / r.width : .5, fy = r.height ? (py - r.top) / r.height : .5;
+    W = Math.min(hi, Math.max(lo, w)); el.style.width = W + 'px';
+    const r2 = el.getBoundingClientRect();
+    ov.scrollLeft += r2.left + fx * r2.width - px; ov.scrollTop += r2.top + fy * r2.height - py;
+  };
+  const init = () => {
+    const vw = ov.clientWidth, vh = ov.clientHeight, k = ratio();
+    lo = Math.min(vw, vh / k);                       // whole drawing on screen
+    const start = svg ? Math.max(vw, Math.min(1150, 2.6 * vw)) : Math.max(vw, el.naturalWidth || vw);
+    hi = Math.max(start * 4, vw * 6);
+    W = start; el.style.width = W + 'px';
+  };
+  if (svg || el.complete) init(); else el.onload = init;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  ov.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    const [x, y] = mid(e.touches), r = el.getBoundingClientRect();
+    pin = { d: dist(e.touches) || 1, w: W, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height };
+  }, { passive: true });
+  ov.addEventListener('touchmove', e => {
+    if (!pin || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [x, y] = mid(e.touches);
+    W = Math.min(hi, Math.max(lo, pin.w * dist(e.touches) / pin.d)); el.style.width = W + 'px';
+    const r = el.getBoundingClientRect();           // keep the point under the fingers where it was
+    ov.scrollLeft += r.left + pin.fx * r.width - x; ov.scrollTop += r.top + pin.fy * r.height - y;
+  }, { passive: false });
+  const end = e => { if (pin && e.touches.length < 2) { pin = null; quiet = Date.now(); } };
+  ov.addEventListener('touchend', end); ov.addEventListener('touchcancel', end);
+  ov.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); setW(W * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }, { passive: false });
+  ov.onclick = () => { if (Date.now() - quiet > 450) closeZoom(); };
+}
+function closeZoom() { const ov = zoomView.ov; if (!ov || !ov.isConnected) return false; ov.remove(); zoomView.ov = null; return true; }
+function renderSheet() {
+  const { B, s } = calc;
+  const body = $('#sheetbody');
+  const y = window.scrollY;
+  calc.refs = []; calc.charts = [];
+  if (B.meta.sheets[s].virt === 'img') { $('#keys').hidden = true; body.innerHTML = renderImages(B); bindImages(body); refreshDev(B); return; }
+  if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
+  const blocks = analyze(B, s);
+  renderKeys(B, blocks);
+  const coll = collSet();
+  const out = [];
+  const aux = [];
+  // group blocks under their section header
+  const groups = []; let g = { hdr: null, items: [] }; groups.push(g);
+  for (const b of blocks) {
+    if (b.type === 'table' && b.aux) { aux.push(b); continue; }
+    if (b.type === 'text' && b.isHdr) { g = { hdr: b, items: [] }; groups.push(g); continue; }
+    g.items.push(b);
+  }
+  // anchored charts close their section, after every row of it
+  for (const gr of groups) { const ch = gr.items.filter(b => b.type === 'chart' && b.anch); if (ch.length) gr.items = [...gr.items.filter(b => !ch.includes(b)), ...ch]; }
+  const hdrStyle = st => {
+    const bg = st.bg && st.bg !== 'FFFFFF' ? '#' + st.bg : null;
+    const fg = st.fg && st.fg !== '000000' ? '#' + st.fg : (bg && isDark(st.bg) ? '#fff' : null);
+    return (bg ? `background:${bg};` : '') + (fg ? `color:${fg};` : (bg ? 'color:#1d232b;' : ''));
+  };
+  const chev = `<i class="chev">${icon(IC.chev)}</i>`;
+  const firstH = groups.find(x => x.hdr);
+  const infoOnly = !blocks.some(b => b.type === 'item' || b.type === 'table' || b.type === 'chart');
+  const isDoc = docMode(B, s, blocks);
+  const banner = !infoOnly && !isDoc && firstH && firstH.hdr.st.bg && isDark(firstH.hdr.st.bg) ? firstH : null;
+  if (banner) out.push(`<div class="banner" style="${hdrStyle(banner.hdr.st)}">${esc(banner.hdr.txt)}</div>`);
+  const isInp = b => b.type === 'item' && b.seg.vals.some(v => v.inp);
+  const nIn = blocks.filter(isInp).length;
+  const nOut = blocks.filter(b => (b.type === 'item' && !isInp(b)) || (b.type === 'table' && !b.aux) || b.type === 'chart').length;
+  // inputs stay where the sheet puts them (no "Inputs first" regrouping)
+  const split = false;
+  const serHdr = gr => hasSeries(B) && gr.hdr && /\bE(12|24)\b/.test(gr.hdr.txt);
+  const noteHtml = t => isLongTxt(t) ? `<div class="note rt">${richText(t)}</div>` : `<div class="note">${inl(t)}</div>`;
+  const emit = (list, hdr, ck) => {
+    let open = false;
+    const openSec = () => { if (!open) { out.push(`<div class="sec${hdr ? ' cl' : ''}${hdr && coll.has(ck) ? ' coll' : ''}"${hdr ? ` data-ck="${esc(ck)}"` : ''}>`); if (hdr) out.push(hdr); hdr = null; open = true; } };
+    const close = () => { if (open) { out.push('</div>'); open = false; } };
+    for (const b of list) {
+      if (b.type === 'text') { if (open || hdr) { openSec(); out.push(noteHtml(b.txt)); } else out.push(isLongTxt(b.txt) ? `<div class="sec rtc">${richText(b.txt)}</div>` : `<div class="note loose">${inl(b.txt)}</div>`); continue; }
+      if (b.type === 'item') { openSec(); out.push(renderItem(B, b.seg)); continue; }
+      if (b.type === 'table') { openSec(); out.push(renderTable(B, b)); continue; }
+      if (b.type === 'chart') { openSec(); out.push(`<div class="chart" data-ch="${b.idx}"><div class="ct"></div><div class="cb"></div></div>`); }
+    }
+    close();
+  };
+  const hdrHtml = gr => gr.hdr && gr !== banner ? `<div class="sh" style="${hdrStyle(gr.hdr.st)}"><span>${mathLab(gr.hdr.txt)}</span>${serHdr(gr) ? seriesSeg(B) : ''}${chev}</div>` : null;
+  if (isDoc) {
+    out.push(renderDoc(B, s));
+  } else if (infoOnly) {
+    // how-to / readme tabs: one title, light sub-titles, short entries gathered in a list card, long texts as readable cards
+    out.push('<div class="info">');
+    const txtOf = gr => gr.items.filter(b => b.type === 'text').map(b => b.txt);
+    const hasSteps = t => /(^|\n)\s*\d{1,2}\s*[-–—.)]\s/.test(t);
+    const compact = gr => { const t = txtOf(gr); const all = t.join('\n'); return gr.hdr && gr.hdr.txt.length <= 48 && t.length >= 1 && t.length <= 2 && all.length <= 280 && !hasSteps(all); };
+    const textGroups = groups.filter(gr => txtOf(gr).length).length;
+    let i = 0, heroDone = false, dl = [];
+    const flushDl = () => { if (dl.length) { out.push(`<div class="sec dl">${dl.join('')}</div>`); dl = []; } };
+    while (i < groups.length) {
+      const gr = groups[i], t = txtOf(gr);
+      if (gr.hdr && !heroDone) {
+        heroDone = true;
+        out.push(`<h3 class="ih">${icon(IC.info)}<span>${esc(gr.hdr.txt)}</span></h3>`);
+        const nx = groups[i + 1];
+        if (!t.length && nx && nx.hdr && !txtOf(nx).length && nx.hdr.txt.length > 30) { out.push(`<p class="hsub">${esc(nx.hdr.txt)}</p>`); i += 2; continue; }
+      } else if (compact(gr)) {
+        const ttl = gr.hdr.txt.replace(/^[►▶▸→•]\s*/, '');
+        const norm = x => x.toLowerCase().replace(/^\d+\s*[-–.]?\s*/, '').trim();
+        const tgt = B.meta.sheets.findIndex((sh, k) => k !== s && sh.state === 'visible' && (norm(sh.name) === norm(ttl) || sh.name.toLowerCase() === ttl.toLowerCase()));
+        dl.push(`<div class="dli${tgt >= 0 ? ' go' : ''}"${tgt >= 0 ? ` data-go="${tgt}"` : ''}><b>${esc(ttl)}</b><span>${t.map(x => inl(x)).join('<br>')}</span>${tgt >= 0 ? `<i class="chev">${icon(IC.chev)}</i>` : ''}</div>`);
+        i++; continue;
+      } else {
+        flushDl();
+        if (gr.hdr) out.push(`<h4 class="ih2">${esc(gr.hdr.txt)}</h4>`);
+      }
+      if (t.length) {
+        flushDl();
+        const all = t.join('\n');
+        if (textGroups === 1 && !hasSteps(all) && all.length < 900) out.push(`<div class="callout">${icon(IC.bulb)}<div>${richText(all)}</div></div>`);
+        else out.push(`<div class="sec rtc">${t.map(x => richText(x)).join('')}</div>`);
+      }
+      i++;
+    }
+    flushDl();
+    out.push('</div>');
+  } else if (split) {
+    out.push(`<div class="sec ins cl${coll.has('in*') ? ' coll' : ''}" data-ck="in*"><div class="cap">${icon('M3 17.3V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z')}<span>${esc(T('inputs'))}</span><small>${nIn}</small>${chev}</div>`);
+    let grpOpen = false;
+    for (const gr of groups) {
+      const ins = gr.items.filter(isInp);
+      if (!ins.length) continue;
+      const hasOut = gr.items.some(b => !isInp(b) && b.type !== 'text');
+      if (grpOpen) { out.push('</div>'); grpOpen = false; }
+      if (gr.hdr && gr !== banner) {
+        const ck = 'in:' + ckOf(gr.hdr.txt);
+        out.push(`<div class="grp cl${coll.has(ck) ? ' coll' : ''}" data-ck="${esc(ck)}"><div class="sub"><span>${mathLab(gr.hdr.txt)}</span><small>${ins.length}</small>${chev}</div>`); grpOpen = true;
+      }
+      for (const b of gr.items) {
+        if (isInp(b)) out.push(renderItem(B, b.seg));
+        else if (b.type === 'text' && !hasOut) { out.push(noteHtml(b.txt)); b.moved = true; }
+      }
+    }
+    if (grpOpen) out.push('</div>');
+    out.push('</div>');
+    out.push(`<div class="cap out">${icon('M3 3v18h18v-2H5V3zm4 12h2v-5H7zm4 0h2V7h-2zm4 0h2v-8h-2z')}<span>${esc(T('results'))}</span></div>`);
+    for (const gr of groups) {
+      const rest = gr.items.filter(b => !isInp(b) && !b.moved);
+      if (!rest.length || rest.every(b => b.type === 'text') && gr.items.some(isInp)) continue;
+      emit(rest, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');
+    }
+  } else {
+    for (const gr of groups) {
+      if (!gr.items.length && gr.hdr && gr !== banner) { out.push(`<div class="sec">${hdrHtml(gr).replace(chev, '')}</div>`); continue; }
+      emit(gr.items, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');
+    }
+  }
+  if (aux.length) out.push(`<details class="sec aux"><summary>${esc(T('aux')(aux.length))}</summary>${aux.map(b => renderTable(B, b)).join('')}</details>`);
+  if (!out.length) out.push(`<div class="empty">—</div>`);
+  body.innerHTML = out.join('');
+  // charts
+  body.querySelectorAll('.chart').forEach(el => {
+    const spec = B.meta.charts[+el.dataset.ch];
+    const ch = new XChart.Chart(el.querySelector('.cb'), spec);
+    calc.charts.push({ el, spec, ch });
+  });
+  body.querySelectorAll('button.addpt').forEach(btn => btn.onclick = () => {
+    const g = B.growTables().find(x => x.s + ':' + x.L === btn.dataset.gt); if (!g) return;
+    const op = +btn.dataset.op;
+    if (op < 0 && g.n) {   // forget the inputs of the removed point
+      const vr = B.vrow(g, g.n), saved = LS.get('in_' + B.key, {});
+      for (const c of g.cells) delete saved[XL.cid(g.s, vr, c[1])];
+      LS.set('in_' + B.key, saved);
+    }
+    B.setRows(g, g.n + op);
+    const ex = LS.get('rows_' + B.key, {}); ex[btn.dataset.gt] = g.n; LS.set('rows_' + B.key, ex);
+    B.calc(); renderSheet();
+    if (op > 0) { const ins = document.querySelectorAll(`#sheetbody button.addpt[data-gt="${btn.dataset.gt}"]`)[0]; const tr = ins && ins.closest('tr').previousElementSibling; const f = tr && tr.querySelector('input'); if (f) f.focus(); }
+  });
+  body.querySelectorAll('.more').forEach(btn => btn.onclick = () => {
+    const tb = btn.previousElementSibling.querySelector('table');
+    const exp = tb.classList.toggle('all');
+    tb.querySelectorAll('tr.x').forEach(tr => tr.hidden = !exp);
+    btn.textContent = exp ? T('showLess') : T('showAll')(+btn.dataset.n);
+  });
+  body.querySelectorAll('.cl[data-ck]').forEach(el => { const h = el.querySelector(':scope > .sh, :scope > .cap, :scope > .sub'); if (h) h.onclick = e => { if (e.target.closest('.seg, button, input, a')) return; toggleColl(el); }; });
+  bindSeries(body, false);
+  body.querySelectorAll('.dli[data-go]').forEach(el => el.onclick = () => { const ns = +el.dataset.go; replaceRoute(`#/c/${calc.id}/${ns}`, calc.vi.indexOf(ns) > calc.vi.indexOf(s) ? 1 : -1); });
+  body.querySelectorAll('.cmt').forEach(c => c.onclick = (e) => { e.stopPropagation(); openSheet(`<div class="note rt" style="padding:18px 16px;font-size:14px;color:var(--fg)">${richText(c.dataset.t)}</div>`); });
+  body.querySelectorAll('small.clip').forEach(sm => sm.onclick = (e) => { e.stopPropagation(); sm.classList.toggle('clip'); });
+  body.querySelectorAll('.it').forEach(row => { if (!row.querySelector('input,select') && row.querySelector('.v[data-k]')) { row.classList.add('tap'); row.onclick = () => resultMenu(row); } });
+  bindInputs(body);
+  refresh();
+  if (y) window.scrollTo(0, y);
+  if (pendingCid) {
+    const cid = pendingCid; pendingCid = null;
+    setTimeout(() => { const el = document.querySelector(`#sheetbody [data-cid="${cid}"]`); if (!el) return; for (let sec; (sec = el.closest('.coll'));) toggleColl(sec, false); const row = el.closest('.it') || el; row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); pulseHint(row); }, 120);
+  }
+}
+function isDark(hex) { const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000 < 140; }
+
+function cellRef(B, c, mode) {   // registers a live value element
+  const k = calc.refs.length;
+  calc.refs.push({ c, mode });
+  return k;
+}
+function inputHtml(B, c, cls) {
+  const k = cellRef(B, c, 'in');
+  if (c.dv) return `<select class="${cls || 'inp'}" data-k="${k}"></select>`;
+  return `<input class="${cls || 'inp'}" data-k="${k}" inputmode="${isNumCell(B, c) ? 'decimal' : 'text'}" enterkeyhint="done" autocomplete="off">`;
+}
+function isNumCell(B, c) { const v = B.consts.get(c.id); return typeof v === 'number' || v === null || v === undefined; }
+// capacitance, inductance and resistance inputs: a tap on the unit cycles the submultiple the number is shown and typed in
+// (the cell keeps its own unit; only the display and the reading of what is typed change)
+const PFX_OPT = { F: [-3, -6, -9, -12], H: [0, -3, -6, -9], 'Ω': [0, 3, 6] };
+const PFX_EXP = { p: -12, n: -9, u: -6, 'µ': -6, 'μ': -6, m: -3, '': 0, k: 3, K: 3, M: 6 };
+function pfxInfo(B, c, unit) {
+  if (!c || !c.inp || c.dv || !isNumCell(B, c)) return null;
+  const code = (B.meta.fmts[c.nf] || '').replace(/\[[^\]]*\]/g, '');
+  if (/%/.test(code.replace(/"[^"]*"/g, ''))) return null;
+  let m = String(unit || '').trim().match(/^([pnuµμmkKM]?)(F|H|Ω|ohm)$/);
+  if (!m && !String(unit || '').trim()) { if (/"[^"]*Ω[^"]*"/.test(code)) m = [0, '', 'Ω']; else m = String(fmtLit(B, c.nf)).trim().match(/^([pnuµμm]?)(F|H)$/); }
+  if (!m) return null;
+  const base = m[2] === 'ohm' ? 'Ω' : m[2], own = PFX_EXP[m[1]];
+  const opts = PFX_OPT[base].slice();
+  if (!opts.includes(own) && !(base === 'F' && own === 0)) opts.push(own);
+  opts.sort((a, b) => base === 'Ω' ? a - b : b - a);
+  return { base, own, opts };
+}
+// the submultiple in use: the one the user picked, else the largest that keeps the number ≥ 1
+function pfxCur(B, ref) {
+  const p = ref.pfx, saved = LS.get('pfx_' + B.key, {})[ref.c.id];
+  if (p.opts.includes(saved)) return saved;
+  const v = B.consts.get(ref.c.id), a = typeof v === 'number' ? Math.abs(v) * Math.pow(10, p.own) : 0;
+  if (!a) return p.opts.includes(p.own) ? p.own : p.opts[Math.floor(p.opts.length / 2)];
+  const down = p.opts.slice().sort((x, y) => y - x);
+  return down.find(e => a / Math.pow(10, e) >= 1 - 1e-9) ?? down[down.length - 1];
+}
+const pfxScale = (ref, e) => Math.pow(10, ref.pfx.own - e);   // cell value × scale = number shown
+const pfxLabel = (ref, e) => (PRE[e] || '') + ref.pfx.base;
+function pfxText(v, k) {
+  if (typeof v !== 'number') return v == null ? '' : String(v);
+  let s = String(+(v * k).toPrecision(6));
+  return lang === 'pt' ? s.replace('.', ',') : s;
+}
+function pfxButton(B, c, unit) {
+  const ref = calc.refs[calc.refs.length - 1], pf = pfxInfo(B, c, unit);
+  if (!pf) return '';
+  ref.pfx = pf;
+  return `<button type="button" class="pfx" data-pk="${calc.refs.length - 1}" title="${esc(T('pfxTip'))}"></button>`;
+}
+function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" data-t="${esc(t)}">i</span>` : ''; }
+
+// "Escolha o valor real" right under a calculated value: flag a chosen value far from the calculated one
+const CHOSEN = /^(escolha o valor real|choose the actual value)$/i;
+const DEV_WARN = 0.10, DEV_BAD = 0.30;   // E12 rounding stays within ~10 %; beyond 30 % the design targets drift visibly
+let lastCalcOut = null, lastCalcCap = false;
+function renderItem(B, sg) {
+  if (!sg.vals.length) return `<div class="note">${esc([sg.label, ...sg.units, ...sg.notes].filter(Boolean).map(c => textOf(B, c)).join(' '))}</div>`;
+  const st = sg.vals[0] ? B.meta.styles[sg.vals[0].st] : {};
+  const { lab, unit } = segUnit(B, sg);
+  const notes = sg.notes.map(n => textOf(B, n)).filter(Boolean).join(' · ');
+  const isRes = !sg.vals.some(v => v.inp) && ((st.bg && /^(EFF7EF|E2EFDA|C6EFCE|D9EAD3|EAF6EC|E8F4EE|DFF0D8)$/.test(st.bg) && st.b) || /^[►▶▸→]/.test(lab) || (st.b && st.sz >= 12));
+  const v = sg.vals[0];
+  const isText = v && (v.inp ? !isNumCell(B, v) || v.dv : typeof (v.f ? B.v(v.id) : B.consts.get(v.id)) === 'string');
+  const longText = v && !v.inp && isText && String(v.f ? B.v(v.id) : B.consts.get(v.id)).length > 28;
+  let cls = 'it' + (isRes ? ' res' : '') + (!sg.label ? ' solo' : '') + ((longText || (v && v.inp && isText && !v.dv && lab.length > 24)) ? ' wide' : '');
+  let vh;
+  let devh = '', pfxh = '';
+  if (v.inp) {
+    vh = inputHtml(B, v).replace('<', `<span hidden data-cid="${v.id}"></span><`);
+    pfxh = pfxButton(B, v, unit);
+    if (lastCalcOut && CHOSEN.test(lab.trim()) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
+    lastCalcOut = null;
+  } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
+  const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${esc(unit)}</span>` : '';
+  const nh = notes ? `<small class="${notes.length > 110 ? 'clip' : ''}">${mathLab(notes)}</small>` : '';
+  return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
+}
+
+function renderTable(B, t) {
+  const c1 = t.c1, c2 = t.c2;
+  const cols = [];
+  const used = new Set();
+  for (const sg of [...t.hdr, ...t.rows]) for (const c of [sg.label, ...sg.vals, ...sg.units, ...sg.notes, ...sg.texts]) if (c) used.add(c.c);
+  // long explanation columns become an (i) on the row label instead of a tall column
+  const noteCols = new Set();
+  for (const sg of t.rows) for (const n of sg.notes) noteCols.add(n.c);
+  for (const sg of t.rows) for (const v of [...sg.vals, ...(sg.label ? [sg.label] : [])]) noteCols.delete(v.c);
+  for (let c = c1; c <= c2; c++) if (used.has(c) && !noteCols.has(c)) cols.push(c);
+  const rowNote = sg => sg.notes.filter(n => noteCols.has(n.c)).map(n => textOf(B, n)).join(' ');
+  const colHdr = {};
+  for (const h of t.hdr) for (const c of [h.label, ...h.vals, ...h.units, ...h.notes, ...h.texts]) if (c) colHdr[c.c] = (colHdr[c.c] || '') + ' ' + textOf(B, c);
+  const rowHtml = (sg, isHdr) => {
+    const cells = {};
+    for (const c of [sg.label, ...sg.vals, ...sg.units, ...sg.notes, ...sg.texts]) if (c) cells[c.c] = c;
+    if (!isHdr && sg.textOnly && sg.texts.length === 1) {
+      const st = B.meta.styles[sg.texts[0].st];
+      const sty = st.bg ? `background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}` : '';
+      return `<tr class="grp"><td colspan="${cols.length}" style="${sty}">${esc(textOf(B, sg.texts[0]))}</td></tr>`;
+    }
+    let h = '<tr>';
+    for (const col of cols) {
+      const c = cells[col];
+      const tag = isHdr || (sg.textOnly) ? 'th' : 'td';
+      if (!c) { h += `<${tag}></${tag}>`; continue; }
+      const st = B.meta.styles[c.st];
+      if (isHdr || sg.textOnly) {
+        const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
+        h += `<th${sty}>${esc(textOf(B, c))}</th>`; continue;
+      }
+      if (c.inp) { const ih = inputHtml(B, c, 'ti'), pb = pfxButton(B, c, ''); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
+      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${esc(textOf(B, c))}${nt ? `<span class="cmt" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
+      if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${esc(textOf(B, c))}${comment(B, c)}</td>`; continue; }
+      const k = cellRef(B, c, 'out');
+      h += `<td data-k="${k}"${colHdr[col] ? ` data-hu="${esc(colHdr[col].trim())}"` : ''}></td>`;
+    }
+    return h + '</tr>';
+  };
+  const LIM = 14;
+  // a growable point table: the extra points the user added go after its last row, then the add/remove buttons
+  const vrows = sg => {
+    const g = B.growAt(calc.s, sg.r);
+    if (!g) return '';
+    let h = '';
+    for (let k = 1; k <= g.n; k++) {
+      const vr = B.vrow(g, k);
+      const m = c => c && c.c >= g.c1 && c.c <= g.c2 ? { ...c, r: vr, id: XL.cid(g.s, vr, c.c) } : null;
+      const v = { ...sg, r: vr, label: m(sg.label), vals: sg.vals.map(m).filter(Boolean), units: sg.units.map(m).filter(Boolean), notes: sg.notes.map(m).filter(Boolean), texts: (sg.texts || []).map(m).filter(Boolean) };
+      h += rowHtml(v, false);
+    }
+    return h + `<tr class="addpt"><td colspan="${cols.length}"><button class="addpt" data-gt="${g.s}:${g.L}" data-op="1">+ ${esc(T('addPt'))}</button>${g.n ? `<button class="addpt rm" data-gt="${g.s}:${g.L}" data-op="-1">− ${esc(T('rmPt'))}</button>` : ''}</td></tr>`;
+  };
+  const body = t.rows.map((sg, i) => rowHtml(sg, false).replace('<tr', i >= LIM ? '<tr class="x" hidden' : '<tr') + vrows(sg)).join('');
+  const head = t.hdr.map(h => rowHtml(h, true)).join('');
+  const more = t.rows.length > LIM + 4 ? `<button class="more" data-n="${t.rows.length}">${esc(T('showAll')(t.rows.length))}</button>` : '';
+  const fixed = more ? body : body.replace(/<tr class="x" hidden/g, '<tr');
+  return `<div class="tblw"><table class="t">${head}${fixed}</table></div>${more}`;
+}
+
+function renderGrid(B, s) {
+  const sh = B.meta.sheets[s];
+  const M = sheetModel(B, s);
+  const hc = new Set(sh.hc), hr = new Set(sh.hr);
+  const maxR = Math.min(sh.nr, 400), maxC = Math.min(sh.nc, 80);
+  const byPos = new Map();
+  for (const c of sh.cells) byPos.set(c[0] * 1000 + c[1], c);
+  const covered = new Set(); const spans = {};
+  for (const m of sh.merges) { spans[m[0] * 1000 + m[1]] = m; for (let r = m[0]; r <= m[2]; r++) for (let c = m[1]; c <= m[3]; c++) if (r !== m[0] || c !== m[1]) covered.add(r * 1000 + c); }
+  const colName = n => { let s = ''; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  let h = '<div class="gridw"><table class="g"><tr><th></th>';
+  const cols = []; for (let c = 1; c <= maxC; c++) if (!hc.has(c)) { cols.push(c); h += `<th>${colName(c)}</th>`; }
+  h += '</tr>';
+  const dvs = sh.dv || [];
+  for (let r = 1; r <= maxR; r++) {
+    if (hr.has(r)) continue;
+    h += `<tr><td class="rh">${r}</td>`;
+    for (const c of cols) {
+      const key = r * 1000 + c;
+      if (covered.has(key)) continue;
+      const m = spans[key];
+      const span = m ? ` colspan="${cols.filter(x => x >= m[1] && x <= m[3]).length}" rowspan="${m[2] - m[0] + 1}"` : '';
+      const e = byPos.get(key);
+      if (!e) { h += `<td${span}></td>`; continue; }
+      const st = B.meta.styles[e[2]];
+      const sty = (st.bg ? `background:#${st.bg};` : '') + (st.fg && st.fg !== '000000' ? `color:#${st.fg};` : (st.bg ? 'color:#1d232b;' : '')) + (st.b ? 'font-weight:700;' : '') + (st.i ? 'font-style:italic;' : '') + (st.h === 'center' ? 'text-align:center;' : '') + (st.h === 'right' ? 'text-align:right;' : '');
+      const cell = { r, c, st: e[2], nf: e[3], f: e[4] === 'f', inp: e[5] === 1, id: XL.cid(s, r, c) };
+      for (const d of dvs) if (r >= d.r[0] && r <= d.r[2] && c >= d.r[1] && c <= d.r[3]) { cell.dv = d; if (!cell.f) cell.inp = true; }
+      const wr = st.w ? ' wr' : '';
+      if (cell.inp) { h += `<td class="in${wr}"${span} style="${sty}">${inputHtml(B, cell, 'gi')}</td>`; continue; }
+      if (!cell.f) { const v = e[4] === '\u0001f' ? 'f' : e[4]; const num = typeof v === 'number'; h += `<td class="${wr}"${span} style="${sty}${num && !st.h ? 'text-align:right;' : ''}">${esc(num ? fmt(B, v, e[3]) : v === null ? '' : String(v))}</td>`; continue; }
+      const k = cellRef(B, cell, 'grid');
+      h += `<td class="${wr}"${span} data-k="${k}" style="${sty}"></td>`;
+    }
+    h += '</tr>';
+  }
+  return h + '</table></div>';
+}
+
+function bindInputs(root) {
+  root.querySelectorAll('.pfx').forEach(b => b.onclick = () => {
+    const ref = calc.refs[+b.dataset.pk], B = calc.B, o = ref.pfx.opts;
+    const sv = LS.get('pfx_' + B.key, {}); sv[ref.c.id] = o[(o.indexOf(pfxCur(B, ref)) + 1) % o.length]; LS.set('pfx_' + B.key, sv);
+    refresh();
+  });
+  root.querySelectorAll('input[data-k], select[data-k]').forEach(el => {
+    const ref = calc.refs[+el.dataset.k];
+    if (el.tagName === 'SELECT') {
+      el.onchange = () => commit(ref, el.value, el);
+      return;
+    }
+    el.onfocus = () => {
+      const v = calc.B.consts.get(ref.c.id);
+      el.value = ref.pfx ? editText(typeof v === 'number' ? +(v * pfxScale(ref, pfxCur(calc.B, ref))).toPrecision(12) : v, '') : editText(v, calc.B.meta.fmts[ref.c.nf]);
+      el.select();
+    };
+    el.onblur = () => commit(ref, el.value, el);
+    el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
+  });
+}
+function commit(ref, raw, el) {
+  const B = calc.B, c = ref.c;
+  const old = B.consts.get(c.id);
+  let v;
+  if (c.dv || !isNumCell(B, c)) v = raw;
+  else {
+    const code = B.meta.fmts[c.nf] || '';
+    v = parseInput(raw, /%/.test(code.replace(/"[^"]*"/g, '')));
+    if (v === undefined) { toast(T('invalid')); refresh(); return; }
+    if (ref.pfx && typeof v === 'number') {
+      // typed with its own suffix ("4,7n"): an absolute value, and the shown submultiple goes back to automatic
+      if (/[pnuµμmkKMGT]$/.test(String(raw).trim())) { v = v / Math.pow(10, ref.pfx.own); const sv = LS.get('pfx_' + B.key, {}); delete sv[c.id]; LS.set('pfx_' + B.key, sv); }
+      else { const e = pfxCur(B, ref); v = v / pfxScale(ref, e); const sv = LS.get('pfx_' + B.key, {}); sv[c.id] = e; LS.set('pfx_' + B.key, sv); }   // keeps the submultiple it was typed in
+      v = +v.toPrecision(15);
+    }
+  }
+  if ((v === null || (typeof v === 'string' && !v.trim())) && B.base.get(c.id) != null) { toast(T('noEmpty')); if (el) el.dataset.force = 1; refresh(); if (el) delete el.dataset.force; return; }
+  if (v === old || (v === null && old == null)) { refresh(); return; }
+  B.set(c.id, v);
+  B._last = c.id; LS.set('last_' + B.key, c.id);
+  const saved = LS.get('in_' + B.key, {}); saved[c.id] = v; LS.set('in_' + B.key, saved);
+  const t0 = performance.now();
+  B.calc();
+  refresh();
+  if (window.XL_DEBUG) console.log('recalc', (performance.now() - t0).toFixed(1), 'ms');
+}
+function cfStyle(B, c, sIdx) {
+  const sh = B.meta.sheets[sIdx === undefined ? calc.s : sIdx];
+  if (!sh.cf || !sh.cf.length) return null;
+  if (!sh._cfIdx) { sh._cfIdx = new Map(); for (const r of sh.cf) { const k = r[0] * 1000 + r[1]; if (!sh._cfIdx.has(k)) sh._cfIdx.set(k, []); sh._cfIdx.get(k).push(r); } for (const a of sh._cfIdx.values()) a.sort((x, y) => x[2] - y[2]); }
+  const rules = sh._cfIdx.get(c.r * 1000 + c.c);
+  if (!rules) return null;
+  for (const r of rules) {
+    const v = XL.scal(B.eval(r[3]));
+    if (v === true || (typeof v === 'number' && v !== 0)) return { bg: r[4], fg: r[5] };
+  }
+  return null;
+}
+// deviation of a chosen value from the calculated one (NaN when not comparable)
+function devOf(B, inp, th) {
+  const t = B.v(th.id), ch = B.consts.get(inp.id);
+  return typeof t === 'number' && typeof ch === 'number' && isFinite(t) && t !== 0 ? ch / t - 1 : NaN;
+}
+// a capacitor larger than calculated only lowers the cut-off: fine up to 30 %
+const devLvl = (d, cap) => cap && d > 0 ? (d > DEV_BAD ? 'bad' : '') : Math.abs(d) > DEV_BAD ? 'bad' : Math.abs(d) > DEV_WARN ? 'warn' : '';
+const isCapUnit = u => /F$/.test((u || '').trim());
+// the same "calculated value -> Escolha o valor real" pairs renderItem makes, for any sheet (tab dots)
+function devPairs(B, s) {
+  const cache = B._devPairs || (B._devPairs = {});
+  if (cache[s]) return cache[s];
+  const out = []; let last = null, lastCap = false;
+  const sh = B.meta.sheets[s];
+  if (sh.state === 'visible' && !sh.virt && sh.cells.some(c => c[5] === 1)) {
+    for (const b of analyze(B, s)) {
+      if (b.type !== 'item' || !b.seg.vals.length) continue;
+      const v = b.seg.vals[0];
+      const su = segUnit(B, b.seg);
+      if (v.inp) { if (last && CHOSEN.test(su.lab.trim()) && isNumCell(B, v)) out.push({ inp: v, th: last, cap: lastCap || isCapUnit(su.unit) }); last = null; }
+      else { last = v.f ? v : null; lastCap = isCapUnit(su.unit); }
+    }
+  }
+  return (cache[s] = out);
+}
+function devBadge(B, ref, el) {
+  const d = devOf(B, ref.c, ref.dev), lv = devLvl(d, ref.cap);
+  el.classList.toggle('dwarn', lv === 'warn'); el.classList.toggle('dbad', lv === 'bad');
+  const b = el.closest('.it') && el.closest('.it').querySelector('.dev'); if (!b) return;
+  if (!lv) { b.hidden = true; return; }
+  const p = (d > 0 ? '+' : '−') + Math.round(Math.abs(d) * 100) + '%';
+  b.textContent = T('devFar')(p); b.className = 'dev badge ' + lv; b.hidden = false;
+}
+// formula cells the form shows on a sheet (cached), and those of them now holding an error ("indefinido")
+function shownFormulas(B, s) {
+  const cache = B._fcells || (B._fcells = {});
+  if (cache[s]) return cache[s];
+  const sh = B.meta.sheets[s], out = [];
+  if (sh.state === 'visible' && !sh.virt) for (const row of sheetModel(B, s).rows) for (const c of row) if (c.f) out.push(c);
+  return (cache[s] = out);
+}
+// results the sheet itself declares impossible ("Sem solução"): the field's note says what to change
+const NOSOL = /^\s*(sem solu[cç][aã]o|no solution)\s*$/i;
+const isNoSol = v => typeof v === 'string' && NOSOL.test(v);
+const nosNow = (B, s) => shownFormulas(B, s).filter(c => isNoSol(B.v(c.id)));
+let hintCmt = false;
+// after a jump: make the row's ⓘ pulse, when the jump came from the no-solution bar
+function pulseHint(row) {
+  if (!hintCmt) return; hintCmt = false;
+  const i = row.querySelector('.cmt'); if (!i) return;
+  i.classList.remove('pulse'); void i.offsetWidth; i.classList.add('pulse');
+}
+const errNow = (B, s) => shownFormulas(B, s).filter(c => { const v = B.v(c.id); return XL.isErr(v) && v.c !== '#N/A'; });
+function goCell(B, cid) {
+  const s = Math.floor(cid / 10000000);
+  if (s !== calc.s) { pendingCid = cid; replaceRoute(`#/c/${calc.id}/${s}`, calc.vi.indexOf(s) > calc.vi.indexOf(calc.s) ? 1 : -1); return; }
+  const el = document.querySelector(`#sheetbody [data-cid="${cid}"]`); if (!el) return;
+  for (let sec; (sec = el.closest('.coll'));) toggleColl(sec, false);
+  const row = el.closest('.it') || el; row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); pulseHint(row);
+}
+function inpLabel(B, cid) {
+  const s = Math.floor(cid / 10000000), r = Math.floor(cid / 1000) % 10000, c = cid % 1000;
+  let l = fixTxt(B, String(cellLabel(B, { id: cid, r, c }) || '')).replace(/\s+/g, ' ').replace(/[:=]\s*$/, '').trim();
+  return l.length > 38 ? l.slice(0, 36) + '…' : l;
+}
+// sticky bar over the current tab + dot on every tab holding a chosen value out of range or an undefined result
+let devIdx = 0, errIdx = 0, nosIdx = 0;
+function refreshDev(B) {
+  const bar = $('#devbar');
+  // on the circuit tab (no fields of its own) the bar sums up every tab
+  const virt = !!B.meta.sheets[calc.s].virt;
+  let here = [], errs = [], nos = [];
+  tabs.querySelectorAll('button[data-s]').forEach(btn => {
+    const s = +btn.dataset.s;
+    const bad = devPairs(B, s).map(p => ({ ...p, d: devOf(B, p.inp, p.th) })).filter(p => devLvl(p.d, p.cap));
+    const er = errNow(B, s); errs.push(...er);
+    const ns = nosNow(B, s); nos.push(...ns);
+    if (s === calc.s || virt) here.push(...bad);
+    const lv = ns.length || bad.some(p => devLvl(p.d, p.cap) === 'bad') ? 'bad' : bad.length || er.length ? 'warn' : '';
+    let dot = btn.querySelector('.ddot');
+    if (!lv) { if (dot) dot.remove(); btn.removeAttribute('title'); return; }
+    if (!dot) { dot = document.createElement('i'); btn.appendChild(dot); }
+    dot.className = 'ddot ' + lv; btn.title = ns.length ? T('nosTab') : er.length ? T('errTab') : T('devTab');
+  });
+  // the field changed last, when something is undefined: that is most likely the culprit
+  const last = (errs.length || nos.length) && B._last != null && B.consts.has(B._last) ? B._last : null;
+  document.querySelectorAll('#sheetbody .inp.dlast').forEach(el => { if (+(el.closest('[data-cid]') || el).dataset.cid !== last) el.classList.remove('dlast'); });
+  document.querySelectorAll('#sheetbody .lch').forEach(t => { if (+t.dataset.cid !== last) t.remove(); });
+  if (last != null) {
+    const mark = document.querySelector(`#sheetbody [data-cid="${last}"]`);
+    const row = mark && mark.closest('.it');
+    const inp = row ? row.querySelector('input,select') : mark && mark.tagName === 'INPUT' ? mark : null;
+    if (inp) inp.classList.add('dlast');
+    const lb = row && row.querySelector('.lb');
+    if (lb && !lb.querySelector('.lch')) lb.insertAdjacentHTML('beforeend', `<span class="lch warn" data-cid="${last}">${esc(T('lastTag'))}</span>`);
+  }
+  if (!bar) return;
+  const showDev = here.length && !calc.grid, showErr = errs.length && !calc.grid, showNos = nos.length && !calc.grid;
+  if (!showDev && !showErr && !showNos) { bar.hidden = true; bar._h = ''; return; }
+  let html = '';
+  if (showNos) html += `<div class="dr bad" data-a="nos"><span class="dt">⛔ ${esc(T('nosBar')(nos.length))}<small>${esc(T('nosHint'))}</small></span>${icon(IC.chev)}</div>`;
+  if (showErr) html += `<div class="dr warn" data-a="err"><span class="dt">⚠ ${esc(T('errBar')(errs.length))}</span><span class="dm">${esc(last != null ? T('errLast')(inpLabel(B, last) || '—') : T('errSee'))}</span>${icon(IC.chev)}</div>`;
+  if (showDev) {
+    const lv = here.some(p => devLvl(p.d, p.cap) === 'bad') ? 'bad' : 'warn';
+    const worst = Math.max(...here.map(p => Math.abs(p.d)));
+    html += `<div class="dr ${lv}" data-a="dev"><span class="dt">⚠ ${esc(T('devBar')(here.length))}</span><span class="dm">${esc(T('devMax')(Math.round(worst * 100) + '%'))}</span>${icon(IC.chev)}</div>`;
+  }
+  bar.className = ''; bar.hidden = false;
+  if (bar._h !== html) { bar.innerHTML = html; bar._h = html; }
+  bar.onclick = e => {
+    const r = e.target.closest('.dr'); if (!r) return;
+    if (r.dataset.a === 'dev') return goCell(B, here[devIdx++ % here.length].inp.id);
+    if (r.dataset.a === 'nos') { hintCmt = true; return goCell(B, nos[nosIdx++ % nos.length].id); }
+    // the last changed field; with none known, step through the undefined results
+    goCell(B, last != null ? last : errs[errIdx++ % errs.length].id);
+  };
+}
+// writes the live values into every registered element under root (the open tab, or a report being built)
+function fillRefs(B, root) {
+  root.querySelectorAll('[data-k]').forEach(el => {
+    const ref = calc.refs[+el.dataset.k]; if (!ref) return;
+    const c = ref.c;
+    if (ref.mode === 'in') {
+      const v = B.consts.get(c.id);
+      if (el.tagName === 'SELECT') {
+        let opts = c.dv.list ? c.dv.list : [];
+        if (c.dv.expr) { const a = B.eval(c.dv.expr); opts = (Array.isArray(a) ? a.flat() : [a]).filter(x => x !== null && x !== '').map(x => String(x)); }
+        const cur = v == null ? '' : String(v);
+        if (!opts.includes(cur)) opts = [cur, ...opts];
+        el.innerHTML = opts.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('');
+      } else if (ref.pfx) {
+        const e = pfxCur(B, ref), b = el.parentElement.querySelector('.pfx');
+        if (document.activeElement !== el || el.dataset.force) el.value = pfxText(v, pfxScale(ref, e));
+        if (b) b.textContent = pfxLabel(ref, e);
+      } else if (document.activeElement !== el || el.dataset.force) {
+        const si = fmtSI(B, v, c.nf);
+        const u = el.parentElement && el.parentElement.querySelector('.u');
+        if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); el.value = t; u.textContent = ut; u.hidden = false; }
+        else el.value = si.pre ? si.num + ' ' + si.pre : si.num;
+      }
+      if (ref.dev) devBadge(B, ref, el);
+      return;
+    }
+    const v = B.v(c.id);
+    const si = fmtSI(B, v, c.nf);
+    let txt = si.pre ? si.num + ' ' + si.pre : si.num;
+    // avoid "12.3 mV mV" when the number format already carries the unit; SI prefix joins the unit
+    const u = ref.mode === 'out' && el.parentElement && el.parentElement.querySelector('.u');
+    if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); txt = t; u.textContent = ut; u.hidden = false; }
+    if (ref.mode !== 'grid' && el.tagName === 'TD' && si.pre) txt = si.num + ' ' + si.pre;
+    // a formula error reads as words, not "#DIV/0!" (NA() stays a chart gap)
+    const errSc = XL.isErr(v) && v.c !== '#N/A' ? 'warn' : null;
+    if (errSc) { txt = v.c === '#DIV/0!' ? T('divZero') : T('undef'); if (u) u.textContent = ''; }
+    if (isNoSol(v) && u) u.textContent = '';
+    if (el.tagName === 'TD') {
+      // the column header already names the unit ("UA (W/K)"): don't repeat it in every cell
+      const lit = fmtLit(B, c.nf), hu = el.dataset.hu;
+      if (lit && hu && !si.pre && hu.includes(lit) && txt.endsWith(lit)) txt = txt.slice(0, -lit.length).trim();
+      // NA() only leaves a gap in a chart series
+      if (v && v.c === '#N/A') txt = '—';
+    }
+    const cf = cfStyle(B, c);
+    const sc = errSc || (isNoSol(v) ? 'bad' : null) || statusClass(typeof v === 'string' ? v : null, typeof v === 'string' ? cellLabel(B, c) : '');
+    if (ref.mode === 'grid') {
+      el.textContent = txt;
+      el.style.background = cf && cf.bg ? '#' + cf.bg : (B.meta.styles[c.st].bg ? '#' + B.meta.styles[c.st].bg : '');
+      if (typeof v === 'number' && !B.meta.styles[c.st].h) el.style.textAlign = 'right';
+      return;
+    }
+    if (cf && (cf.bg || cf.fg)) {
+      el.innerHTML = `<span class="badge" style="${cf.bg ? 'background:#' + cf.bg + ';' : ''}color:${cf.fg ? '#' + cf.fg : (cf.bg && isDark(cf.bg) ? '#fff' : '#1d232b')}">${esc(txt)}</span>`;
+    } else if (sc) {
+      el.innerHTML = `<span class="badge ${sc}">${esc(txt)}</span>`;
+    } else el.textContent = txt;
+  });
+}
+function refresh() {
+  const B = calc.B;
+  fillRefs(B, $('#sheetbody'));
+  alignUnits($('#sheetbody'));
+  refreshKeys(B);
+  refreshDev(B);
+  for (const x of calc.charts) {
+    const d = XChart.chartData(x.spec, B, B.lang);
+    d.title = fixTxt(B, d.title);
+    for (const sr of d.series) { sr.name = fixTxt(B, sr.name); for (const p of sr.pts) if (typeof p[3] === 'string') p[3] = fixTxt(B, p[3]); }
+    for (const a of [d.xaxis, d.yaxis, d.y2axis]) if (a && a.title) a.title = fixTxt(B, a.title);
+    if (d.cats) d.cats = d.cats.map(c => fixTxt(B, c));
+    d.dec = B.lang === 'pt' ? ',' : '.';
+    x.el.querySelector('.ct').textContent = d.title || '';
+    x.ch.setData(d);
+  }
+}
+window.addEventListener('resize', () => { if (calc && document.contains($('#sheetbody'))) for (const x of calc.charts) x.ch.draw(); });
+
+// ------------------------------------------------------------------ derivation reader
+// ------------------------------------------------------------------ project report (PDF)
+// a readable record of the design; the inputs ride along in an invisible 1-px link inside the PDF (read back by
+// "Abrir relatório salvo"; the visible link was dropped because PDF viewers don't open custom schemes)
+const REP_URL = 'electronicalc://abrir?d=';
+const REP_RE = /electronicalc:\/\/abrir\?d=([A-Za-z0-9_-]+)/;
+function b64uEnc(str) { let s = ''; for (const x of new TextEncoder().encode(str)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64uDec(code) { const s = atob(code.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); }
+function projectCode(B, name) {
+  return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 1, id: B.id, lang: B.lang, name, ts: Date.now(), in: LS.get('in_' + B.key, {}), rows: LS.get('rows_' + B.key, {}), eser: LS.get('eser_' + B.id, null) }));
+}
+// a report's code → its inputs saved for that calculator; answers the route to open (null: not opened)
+function importCode(code) {
+  let st = null; try { st = JSON.parse(b64uDec(code)); } catch (e) { st = null; }
+  const it = st && st.a === 'ElectroniCalc' ? itemOf(st.id) : null;
+  if (!it) { alert(T('repBad')); return null; }
+  const when = new Date(st.ts || Date.now()).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en');
+  if (!confirm(T('repAsk')(st.name || it[lang], it[lang], when))) return null;
+  const keys = [st.id + '_' + st.lang];
+  LS.set('in_' + keys[0], st.in || {}); LS.set('rows_' + keys[0], st.rows || {});
+  if (st.lang !== lang) {   // the other language's copy has the same cells; its text choices (lists) keep their own values
+    const k = st.id + '_' + lang, num = {};
+    for (const c in st.in || {}) if (typeof st.in[c] === 'number' || st.in[c] === null) num[c] = st.in[c];
+    LS.set('in_' + k, num); LS.set('rows_' + k, st.rows || {}); keys.push(k);
+  }
+  if (st.eser) LS.set('eser_' + st.id, st.eser);
+  for (const k of keys) { delete books[k]; LS.set('last_' + k, null); }
+  LS.set('rname_' + st.id, st.name || '');
+  toast(T('repLoaded'));
+  return '#/c/' + st.id;
+}
+// the code inside a saved PDF: the link's URI, written as a literal or as a hex string
+function codeInPdf(u8) {
+  const s = new TextDecoder('latin1').decode(u8);
+  let m = REP_RE.exec(s); if (m) return m[1];
+  const re = /\/URI\s*<([0-9A-Fa-f\s]+)>/g; let h;
+  while ((h = re.exec(s))) {
+    const hex = h[1].replace(/\s/g, ''); let t = '';
+    for (let i = 0; i + 1 < hex.length; i += 2) t += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+    if ((m = REP_RE.exec(t))) return m[1];
+  }
+  return null;
+}
+function openRoute(to) { if (location.hash === to) replaceRoute(to); else go(to); }
+function pickReport() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const code = codeInPdf(new Uint8Array(await f.arrayBuffer()));
+    if (!code) { alert(T('repBad')); return; }
+    const to = importCode(code); if (to) openRoute(to);
+  };
+  inp.click();
+}
+function reportDialog(B) {
+  const it = itemOf(B.id);
+  openSheet(`<h4>${esc(T('repSave'))}</h4><div class="repf">
+    <label>${esc(T('repName'))}<input id="rn" value="${esc(LS.get('rname_' + B.id, '') || '')}" placeholder="${esc(it[lang])}" autocomplete="off"></label>
+    <label>${esc(T('repNotes'))}<textarea id="rnt" rows="3"></textarea></label>
+    <p class="note">${esc(T('repSaveHint'))}</p>
+    <button class="btn pri" id="rgo">${icon(IC.doc)}${esc(T('repGo'))}</button></div>`, sh => {
+    sh.querySelector('#rgo').onclick = () => {
+      const name = sh.querySelector('#rn').value.trim(), notes = sh.querySelector('#rnt').value.trim();
+      LS.set('rname_' + B.id, name);
+      afterSheet(() => saveReport(B, name || it[lang], notes));
+    };
+  });
+}
+async function saveReport(B, name, notes) {
+  toast(T('repPrinting'));
+  try { await loadCirc(); } catch (e) { }
+  const html = reportHtml(B, name, notes);
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const job = (name + ' ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (AND && AND.printReport) { AND.printReport(job, html); return; }
+  // browser: print a hidden frame (its print dialog saves the PDF)
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); };
+  fr.srcdoc = html; document.body.appendChild(fr);
+}
+// a chart drawn on the light theme, as a picture
+function chartImg(B, spec) {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px';
+  document.body.appendChild(host);
+  const root = document.documentElement, dark = root.classList.contains('dark');
+  if (dark) root.classList.remove('dark');
+  try {
+    const ch = new XChart.Chart(host, spec, { height: 300 });
+    const d = XChart.chartData(spec, B, B.lang);
+    d.title = fixTxt(B, d.title);
+    for (const sr of d.series) { sr.name = fixTxt(B, sr.name); for (const p of sr.pts) if (typeof p[3] === 'string') p[3] = fixTxt(B, p[3]); }
+    for (const a of [d.xaxis, d.yaxis, d.y2axis]) if (a && a.title) a.title = fixTxt(B, a.title);
+    if (d.cats) d.cats = d.cats.map(c => fixTxt(B, c));
+    d.dec = B.lang === 'pt' ? ',' : '.';
+    ch.setData(d);
+    const leg = d.series.filter(s => s.name).map(s => `<span><i style="background:#${s.color}"></i>${esc(s.name)}</span>`).join('');
+    return `<figure class="rch">${d.title ? `<figcaption>${esc(d.title)}</figcaption>` : ''}<img src="${ch.cv.toDataURL('image/png')}" alt="">${leg ? `<div class="rleg">${leg}</div>` : ''}</figure>`;
+  } catch (e) { return ''; }
+  finally { if (dark) root.classList.add('dark'); host.remove(); }
+}
+// one tab of the form, values filled in, inputs as plain marked values
+function reportSheet(B, s) {
+  const keep = { s: calc.s, refs: calc.refs }, keepLast = lastCalcOut;
+  calc.s = s; calc.refs = [];
+  try {
+    const blocks = analyze(B, s);
+    if (!blocks.some(b => b.type === 'item' || b.type === 'table') || docMode(B, s, blocks)) return '';
+    const out = []; let open = false;
+    const close = () => { if (open) { out.push('</section>'); open = false; } };
+    for (const b of blocks) {
+      if (b.type === 'text' && b.isHdr) {
+        close();
+        const st = b.st || {}, bg = st.bg && st.bg !== 'FFFFFF' ? '#' + st.bg : '';
+        out.push(`<section><h3${bg ? ` style="background:${bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : ''}>${mathLab(b.txt)}</h3>`); open = true; continue;
+      }
+      if (b.type === 'text') { if (b.txt.length <= 260) out.push(`<p class="rn">${inl(b.txt)}</p>`); continue; }
+      if (b.type === 'item') { out.push(renderItem(B, b.seg)); continue; }
+      if (b.type === 'table' && !b.aux) { out.push(renderTable(B, b)); continue; }
+      if (b.type === 'chart') out.push(chartImg(B, B.meta.charts[b.idx]));
+    }
+    close();
+    const div = document.createElement('div'); div.innerHTML = out.join('');
+    fillRefs(B, div);
+    div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
+    div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
+    div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
+    div.querySelectorAll('tr.x').forEach(tr => { tr.hidden = false; tr.classList.remove('x'); });
+    div.querySelectorAll('.cmt, button, tr.addpt, .more, .lch, .dev[hidden], span[hidden]').forEach(e => e.remove());
+    div.querySelectorAll('small.clip').forEach(e => e.classList.remove('clip'));
+    return div.innerHTML;
+  } finally { calc.s = keep.s; calc.refs = keep.refs; lastCalcOut = keepLast; }
+}
+function reportCirc(B) {
+  const div = document.createElement('div'); div.innerHTML = renderImages(B);
+  fillCirc(B, div);
+  div.querySelectorAll('.chev').forEach(e => e.remove());
+  return div.innerHTML;
+}
+const REP_CSS = `@page{size:A4;margin:14mm 13mm 16mm}
+*{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d232b;background:#fff}
+.top{border-bottom:3px solid #1F3864;padding-bottom:8px;margin-bottom:10px}
+.brand{font-size:8.5pt;letter-spacing:.08em;text-transform:uppercase;color:#2F5597;font-weight:700}
+h1{font-size:19pt;margin:3px 0 2px;color:#1F3864}.sub{font-size:11.5pt;color:#44505e;margin:0 0 6px}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:8.5pt;color:#555}.meta b{color:#1d232b;font-weight:600}
+.box{border:1px solid #d7dde6;border-radius:6px;padding:7px 10px;margin:8px 0;break-inside:avoid}
+.box h2{font-size:10.5pt;margin:0 0 4px;color:#1F3864;border:0;padding:0}
+.box.okb{background:#EAF6EC;border-color:#bfe0c6}.box p{margin:2px 0}
+.st{display:flex;gap:6px;align-items:baseline;margin:2px 0;font-size:9.5pt}.st i{font-style:normal;color:#666;font-size:8.5pt}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.kc{border:1px solid #d7dde6;border-radius:6px;padding:5px 7px;break-inside:avoid}.kc small{display:block;font-size:7.5pt;color:#5b6573}.kc b{font-size:11.5pt}
+h2{font-size:13pt;color:#1F3864;border-bottom:1.5px solid #1F3864;padding-bottom:2px;margin:16px 0 6px;break-after:avoid}
+section{margin:0 0 8px}
+h3{font-size:10pt;margin:8px 0 2px;padding:3px 7px;border-radius:4px;background:#E8EEF8;color:#1d232b;break-after:avoid}
+.it{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:2.5px 7px;border-bottom:1px solid #edf0f4;break-inside:avoid}
+.it .lb{flex:1;min-width:0}.it .lb small{display:block;font-size:8pt;color:#6b7480}
+.it .vv{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.it.res{background:#EAF6EC;font-weight:600}.it.wide{flex-wrap:wrap}.it.wide .vv{white-space:normal}
+.u{color:#5b6573;margin-left:3px}
+.pw{display:inline}
+b.iv{background:#FFF6D9;border:1px solid #E8C55A;border-radius:3px;padding:0 5px;font-weight:600}
+.note,.rn{font-size:8.5pt;color:#5b6573;margin:3px 7px}
+.badge{display:inline-block;border-radius:9px;padding:0 7px;font-size:9pt;font-weight:600}
+.ok{background:#E2F3E6;color:#1e6b34}.warn{background:#FFF0C2;color:#5c4a00}.bad{background:#FBD9D9;color:#7a1c1c}
+.dev.badge{margin-left:5px;font-size:8pt}
+table.t{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4px 0 8px}
+table.t th,table.t td{border:1px solid #dfe3ea;padding:2px 5px;text-align:right}table.t th{background:#f1f4f8}
+table.t td.txt,table.t th:first-child{text-align:left}table.t td.in{background:#FFF6D9}
+tr{break-inside:avoid}
+.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.circ svg,.circ img{width:100%;height:auto}
+.circ h4{font-size:10pt;margin:8px 0 2px}
+figure.rch{margin:6px 0 10px;break-inside:avoid;text-align:center}figure.rch img{width:100%;max-width:640px}
+figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center}
+.rleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.legend{font-size:8.5pt;color:#5b6573;margin:4px 0 0}
+.reopen{margin-top:16px;border:1.5px dashed #2F5597;border-radius:6px;padding:8px 11px;break-inside:avoid;font-size:9pt}
+.reopen h2{border:0;margin:0 0 3px;font-size:10.5pt}.reopen .rc{display:block;width:1px;height:1px;overflow:hidden;color:transparent;text-decoration:none;font-size:1px;line-height:1px}
+math{font-size:1em}`;
+function reportHtml(B, name, notes) {
+  const it = itemOf(B.id);
+  const now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'long', timeStyle: 'short' });
+  const sheets = calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible');
+  // what needs attention, on every tab
+  const st = [];
+  for (const s of sheets) {
+    const sn = B.meta.sheets[s].name;
+    for (const c of nosNow(B, s)) st.push(['bad', T('repNos'), inpLabel(B, c.id), sn]);
+    for (const c of errNow(B, s)) st.push(['warn', B.v(c.id).c === '#DIV/0!' ? T('divZero') : T('undef'), inpLabel(B, c.id), sn]);
+    for (const p of devPairs(B, s)) { const d = devOf(B, p.inp, p.th), lv = devLvl(d, p.cap); if (lv) st.push([lv, T('repDev')((d > 0 ? '+' : '−') + Math.round(Math.abs(d) * 100) + '%'), inpLabel(B, p.th.id), sn]); }
+  }
+  const stHtml = st.length
+    ? `<div class="box"><h2>${esc(T('repStatus'))}</h2>${st.map(([lv, what, lab, sn]) => `<div class="st"><span class="badge ${lv}">${esc(what)}</span><span>${esc(lab)}</span><i>${esc(sn)}</i></div>`).join('')}</div>`
+    : `<div class="box okb"><h2>${esc(T('repStatus'))}</h2><p>${esc(T('repOk'))}</p></div>`;
+  const ks = (calc && calc.B === B && calc.keys) || [];
+  const kHtml = ks.length ? `<div class="keys">${ks.map(k => { const v = B.v(k.id), err = XL.isErr(v) && v.c !== '#N/A'; return `<div class="kc"><small>${esc(fixTxt(B, k.l))}</small><b>${esc(err ? (v.c === '#DIV/0!' ? T('divZero') : T('undef')) : keyValText(B, k))}</b></div>`; }).join('')}</div>` : '';
+  let body = '';
+  for (const s of sheets) {
+    const sh = B.meta.sheets[s];
+    const h = sh.virt === 'img' ? reportCirc(B) : reportSheet(B, s);
+    if (h) body += `<h2>${esc(sh.name)}</h2>${h}`;
+  }
+  const url = REP_URL + projectCode(B, name);
+  const meta = [[T('repCalc'), it[lang]], [T('repFile'), B.file], [T('repDate'), now], [T('repApp'), 'ElectroniCalc ' + APPVER]].filter(x => x[1]);
+  return `<!DOCTYPE html><html lang="${lang === 'pt' ? 'pt-BR' : 'en'}"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${REP_CSS}</style></head><body>
+<div class="top"><div class="brand">ElectroniCalc · ${esc(T('repTitle'))}</div><h1>${esc(name)}</h1>${name !== it[lang] ? `<p class="sub">${esc(it[lang])}</p>` : ''}
+<div class="meta">${meta.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div></div>
+${notes ? `<div class="box"><h2>${esc(T('repNotesH'))}</h2><p>${esc(notes).replace(/\n/g, '<br>')}</p></div>` : ''}
+${stHtml}${kHtml}<p class="legend">${esc(T('repLegend'))}</p>
+${body}
+<div class="reopen"><h2>${esc(T('repReopen'))}</h2><p>${esc(T('repReopenTxt'))}</p><a class="rc" href="${url}">&nbsp;</a></div>
+</body></html>`;
+}
+async function showDoc(id, n, anchor) {
+  const it = window.CATALOG.items.find(i => i.id === id);
+  if (!it) { replaceRoute('#/'); return; }
+  calc = null;
+  const key = `${id}_${lang}_${n}`;
+  STORE.touch({ k: 'd', id, n });
+  setBar(T('deriv'), it[lang], true, []);
+  if (!docs[key]) view.innerHTML = `<div class="loading"><div class="spin"></div>${esc(T('loading'))}</div>`;
+  try { await loadScript('deriv/' + key + '.js'); } catch (e) { replaceRoute(`#/d/${id}/0`); return; }
+  const d = docs[key];
+  setBar(T('deriv'), it[lang], true, [
+    iconBtn(IC.textup, T('font'), () => {
+      const cur = LS.get('dfs', 17);
+      openSheet(`<h4>${esc(T('font'))}</h4><div style="display:flex;gap:10px;padding:8px 16px 22px;align-items:center">
+        <button class="btn" data-d="-1" style="font-size:18px">A−</button><input type="range" min="13" max="26" value="${cur}" style="flex:1" id="fs"><button class="btn" data-d="1" style="font-size:18px">A+</button></div>`, s => {
+        const r = s.querySelector('#fs');
+        const set = v => { v = Math.max(13, Math.min(26, v)); r.value = v; LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); };
+        r.oninput = () => set(+r.value);
+        s.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set(+r.value + +b.dataset.d));
+      });
+    }),
+    iconBtn(IC.toc, T('contents'), () => showToc(d)),
+  ]);
+  view.innerHTML = `<article class="doc">${d.body}</article>`;
+  window.scrollTo(0, 0);
+  const fab = document.createElement('button'); fab.id = 'fab'; fab.innerHTML = icon(IC.toc); fab.onclick = () => showToc(d); fab.setAttribute('aria-label', T('contents'));
+  document.body.appendChild(fab);
+}
+function showToc(d) {
+  openSheet(`<h4>${esc(T('contents'))}</h4><nav class="toc">${d.toc.map(([l, id, t]) => `<a href="#" data-h="${id}" class="l${l}">${esc(t)}</a>`).join('')}</nav>`, s => {
+    s.querySelectorAll('[data-h]').forEach(a => a.onclick = e => {
+      e.preventDefault(); closeSheet();
+      setTimeout(() => { const el = document.getElementById(a.dataset.h); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
+    });
+  });
+}
+
+window.__dbg = { analyze, books, sheetModel, getBook, autoKeys, autoKeysWide, devPairs, devOf, devLvl, errNow, circOp };
+// ------------------------------------------------------------------ go
+document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3');
+if (!history.state) history.replaceState({ d: 0 }, '');
+lastDepth = depth();
+navLabels();
+route();
+syncShortcuts();
+})();

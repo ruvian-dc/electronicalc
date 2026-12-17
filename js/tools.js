@@ -108,13 +108,15 @@ const CATS = {
   pinav: ['Pinagens · áudio, energia e automotivo', 'Pinouts · audio, power & automotive'],
   pinemb: ['Pinagens · embarcados e CIs', 'Pinouts · embedded & ICs'],
   ref: ['Tabelas de referência', 'Reference tables'],
+  plug: ['Bancos de dados e busca de peças', 'Databases & part search'],
 };
 const GROUPS = [
   { k: 'calc', pt: 'Planilhas de projeto', en: 'Design spreadsheets' },
   { k: 'tool', pt: 'Ferramentas rápidas', en: 'Quick tools', cats: ['tcod', 'tbas', 'tcir', 'tcnv'] },
   { k: 'pin', pt: 'Pinagens e referências', en: 'Pinouts & references', cats: ['pinpc', 'pinav', 'pinemb', 'ref'] },
+  { k: 'plug', pt: 'Plugins', en: 'Plugins', cats: ['plug'] },
 ];
-const COLORS = { tcod: '#AD1457', tbas: '#00838F', tcir: '#2E7D32', tcnv: '#4527A0', pinpc: '#37474F', pinav: '#455A64', pinemb: '#546E7A', ref: '#8D6E63' };
+const COLORS = { tcod: '#AD1457', tbas: '#00838F', tcir: '#2E7D32', tcnv: '#4527A0', pinpc: '#37474F', pinav: '#455A64', pinemb: '#546E7A', ref: '#8D6E63', plug: '#E65100' };
 const circ = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 const GLYPHS = {
   t_res: { s: ['M1.5 12H5l1.5-4 3 8 3-8 3 8 1.5-4h4'], f: [] },
@@ -1080,7 +1082,7 @@ async function render(id, host, api) {
     const fn = G.TOOLS_EXT && G.TOOLS_EXT[def.id];
     if (!fn) { host.innerHTML = ''; return; }
     const tx2 = x => Array.isArray(x) ? tx(x) : (lang === 'en' ? String(x == null ? '' : x).replace(/(\d),(\d)/g, '$1.$2') : (x == null ? '' : String(x)));
-    fn(host, { lang, tx: tx2, esc, num, eng, dec, toast: api.toast, ESER, COL, bindCopy });
+    fn(host, { lang, tx: tx2, esc, num, eng, dec, toast: api.toast, ESER, COL, bindCopy, load: api.loadScript });
     bindCopy(host);
     return;
   }
@@ -1154,6 +1156,12 @@ X('r_pcie', 'ref', 'r_tab', 'PCIe', 'Barramentos PCI e PCI Express', 'PCI & PCI 
 X('r_rpis', 'ref', 'r_board', 'RPi', 'Raspberry Pi: modelos', 'Raspberry Pi: models', 'raspberry pi modelos models pico zero specs', RS);
 X('r_ards', 'ref', 'r_board', 'ARD', 'Arduino: placas', 'Arduino: boards', 'arduino placas boards uno mega nano specs', RS);
 X('r_vesa', 'ref', 'r_tab', 'VESA', 'Furação VESA de monitores', 'VESA monitor mounts', 'vesa suporte mount monitor tv', RS);
+const PL = 'js/tools-plug.js';
+X('x_part', 'plug', 'pl_find', 'PART', 'PartSeeker: busca de peças', 'PartSeeker: part search', 'partseeker peça peças part parts componente component busca search preço price estoque stock distribuidor distributor octopart mouser digikey lcsc aliexpress mercado livre datasheet', PL);
+X('x_pic', 'plug', 'pl_mcu', 'PIC', 'PICmicro: banco de PIC e dsPIC', 'PICmicro: PIC & dsPIC database', 'picmicro pic dspic pic10 pic12 pic16 pic18 pic24 pic32 microchip microcontrolador microcontroller mcu', PL);
+X('x_avr', 'plug', 'pl_mcu', 'AVR', 'ATmicro: banco de AVR e SAM (Atmel)', 'ATmicro: AVR & SAM database (Atmel)', 'atmicro atmel avr attiny atmega xmega avr128da sam samd21 arm cortex microcontrolador microcontroller mcu', PL);
+GLYPHS.pl_find = { s: ['M15.5 15.5 21.5 21.5', circ(10, 10, 6.5).replace(/a/g, 'a')], f: [] };
+GLYPHS.pl_mcu = { s: ['M6 6H18V18H6ZM9 3V6M12 3V6M15 3V6M9 18V21M12 18V21M15 18V21M3 9H6M3 12H6M3 15H6M18 9H21M18 12H21M18 15H21'], f: [] };
 GLYPHS.r_board = GLYPHS.p_board; GLYPHS.p_ic = GLYPHS.t_ic;
 
 const ITEMS = [...TOOLS, ...EXTRA].map(t => ({ id: t.id, cat: t.cat, pt: t.pt, en: t.en, kw: t.kw || '', tool: 1, docs: { pt: [], en: [] } }));

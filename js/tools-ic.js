@@ -428,5 +428,5 @@ EXT.p_icdb = (host, U) => {
   if (st.sel != null && ICS[+st.sel]) detail(); else list();
 };
 EXT.p_icdb.count = ICS.length;
-G.ICDB = { ICS, canon, pinDesc };
+G.ICDB = { ICS, canon, pinDesc, chipSvg };
 })(window);

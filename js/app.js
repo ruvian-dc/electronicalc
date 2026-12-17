@@ -1821,19 +1821,28 @@ function renderTable(B, t) {
 const fitCv = document.createElement('canvas').getContext('2d');
 const fitW = (el, s) => { fitCv.font = getComputedStyle(el).font; return fitCv.measureText(s).width; };
 function fitInput(el, w) { el.style.width = Math.ceil(Math.max(w, fitW(el, el.value || '00'), 30) + 6) + 'px'; }
+function fitText(tb) {
+  if (tb.dataset.fit) return;
+  tb.dataset.fit = 1;
+  for (const r of tb.rows) for (const c of r.cells) {
+    const floor = c.colSpan > 1 || c.tagName !== 'TD' ? 0 : c.cellIndex === 0 ? 110 : c.classList.contains('txt') ? 120 : 0;
+    c.style.minWidth = floor ? Math.min(floor, Math.ceil(fitW(c, c.textContent) + 16 + (c.querySelector('.cmt') ? 22 : 0))) + 'px' : '0';
+  }
+}
 function fitTables(root) {
-  root.querySelectorAll('table.t.fit').forEach(tb => {
+  root.querySelectorAll('table.t').forEach(tb => {
     const inW = {}, ins = [...tb.querySelectorAll('td.in input')];
     for (const el of ins) { const ci = el.closest('td').cellIndex; inW[ci] = Math.max(inW[ci] || 0, fitW(el, el.value || '00')); }
     for (const el of ins) fitInput(el, inW[el.closest('td').cellIndex]);
-    if (tb.dataset.fit) return;
-    tb.dataset.fit = 1;
-    for (const r of tb.rows) for (const c of r.cells) {
-      const floor = c.colSpan > 1 ? 0 : c.classList.contains('txt') ? (c.cellIndex === 0 ? 110 : 120) : 0;
-      c.style.minWidth = floor ? Math.min(floor, Math.ceil(fitW(c, c.textContent) + 16 + (c.querySelector('.cmt') ? 22 : 0))) + 'px' : '0';
-    }
+    fitText(tb);
   });
 }
+// the quick tools and pinouts build their own tables: size those as they appear
+let fitPend = 0;
+new MutationObserver(() => {
+  if (fitPend) return;
+  fitPend = requestAnimationFrame(() => { fitPend = 0; document.querySelectorAll('table.t:not([data-fit])').forEach(fitText); });
+}).observe(document.body, { childList: true, subtree: true });
 
 function renderGrid(B, s) {
   const sh = B.meta.sheets[s];

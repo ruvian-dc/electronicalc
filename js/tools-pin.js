@@ -236,7 +236,7 @@ function dip(n, names, title) {
   const h = n / 2, pins = [];
   for (let i = 0; i < h; i++) { pins.push({ n: String(i + 1), x: 0, y: i * 24 }); pins.push({ n: String(n - i), x: 120, y: i * 24 }); }
   let extra = `<rect class="cb" x="14" y="-16" width="92" height="${h * 24 + 8}" rx="4"/><path d="M50 -16a10 10 0 0 0 20 0" class="ck2"/>`;
-  pins.forEach(p => { const nm = names[+p.n - 1] || ''; extra += `<text x="${p.x === 0 ? 20 : 100}" y="${p.y + 3.5}" class="pl" text-anchor="${p.x === 0 ? 'start' : 'end'}">${nm}</text>`; });
+  pins.forEach(p => { const nm = names[+p.n - 1] || ''; extra += `<text x="${p.x === 0 ? 21 : 99}" y="${p.y + 3.5}" class="pl" style="text-anchor:${p.x === 0 ? 'start' : 'end'}">${nm}</text>`; });
   if (title) extra += `<text x="60" y="${h * 24 / 2 - 8}" class="pt2" text-anchor="middle">${title}</text>`;
   return { pins, shape: 'none', r: 8, pad: 22, extra };
 }

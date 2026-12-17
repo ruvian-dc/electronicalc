@@ -18,7 +18,7 @@ const STR = {
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
     lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema',
-    palN: { blue: 'Azul', green: 'Verde', teal: 'Petróleo', purple: 'Roxo', orange: 'Laranja', red: 'Vinho', gray: 'Grafite' },
+    palN: { blue: 'Azul', indigo: 'Índigo', cyan: 'Ciano', teal: 'Petróleo', green: 'Verde', olive: 'Oliva', amber: 'Âmbar', orange: 'Laranja', brown: 'Marrom', red: 'Vinho', pink: 'Rosa', magenta: 'Magenta', purple: 'Roxo', gray: 'Grafite' },
     sgRecent: 'Buscas recentes', sgTry: 'Sugestões', sgMaybe: 'Talvez você procure', sgClear: 'Limpar buscas recentes',
     collFav: 'Favoritos',
     showAll: n => `Mostrar todas as ${n} linhas`, addPt: 'Adicionar ponto', rmPt: 'Remover último ponto', showLess: 'Mostrar menos', aux: n => `Dados auxiliares (${n} blocos)`,
@@ -43,7 +43,7 @@ const STR = {
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
     lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour',
-    palN: { blue: 'Blue', green: 'Green', teal: 'Teal', purple: 'Purple', orange: 'Orange', red: 'Wine', gray: 'Graphite' },
+    palN: { blue: 'Blue', indigo: 'Indigo', cyan: 'Cyan', teal: 'Teal', green: 'Green', olive: 'Olive', amber: 'Amber', orange: 'Orange', brown: 'Brown', red: 'Wine', pink: 'Pink', magenta: 'Magenta', purple: 'Purple', gray: 'Graphite' },
     sgRecent: 'Recent searches', sgTry: 'Suggestions', sgMaybe: 'Maybe you mean', sgClear: 'Clear recent searches',
     collFav: 'Favourites',
     showAll: n => `Show all ${n} rows`, addPt: 'Add point', rmPt: 'Remove last point', showLess: 'Show less', aux: n => `Helper data (${n} blocks)`,
@@ -73,7 +73,7 @@ let lang = LS.get('lang', (navigator.language || 'pt').toLowerCase().startsWith(
 const T = k => STR[lang][k];
 
 // ------------------------------------------------------------------ theme
-const PALS = ['blue', 'green', 'teal', 'purple', 'orange', 'red', 'gray'];
+const PALS = ['blue', 'indigo', 'cyan', 'teal', 'green', 'olive', 'amber', 'orange', 'brown', 'red', 'pink', 'magenta', 'purple', 'gray'];
 function applyTheme() {
   const t = LS.get('theme', 'auto'), de = document.documentElement;
   const dark = t === 'dark' || t === 'black' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);

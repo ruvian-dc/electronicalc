@@ -521,6 +521,20 @@ table.t tr > td.in.hp:not(:first-child) .pw { justify-content: center; }
 :root.dark[data-pal=orange], .dark [data-pal=orange] { --bar: #3a1d0c; --acc: #ffab70; --chip: #3e2a1c; --tabon: #fbdcc6; }
 :root.dark[data-pal=red], .dark [data-pal=red]    { --bar: #3a121b; --acc: #ef8fa2; --chip: #42222a; --tabon: #f6d3da; }
 :root.dark[data-pal=gray], .dark [data-pal=gray]   { --bar: #1a1d22; --acc: #b4bcc8; --chip: #2a2f37; --tabon: #dde1e7; }
+[data-pal=indigo]  { --bar: #283593; --acc: #3949AB; --acc2: #6F7BD6; --chip: #E6E8F7; }
+[data-pal=cyan]    { --bar: #01579B; --acc: #0288D1; --acc2: #4FB3E8; --chip: #E0F1FA; }
+[data-pal=olive]   { --bar: #3F5119; --acc: #66802A; --acc2: #94AE55; --chip: #EDF2E0; }
+[data-pal=amber]   { --bar: #7A5200; --acc: #B07800; --acc2: #E0A82E; --chip: #FBF1D9; }
+[data-pal=brown]   { --bar: #4E342E; --acc: #795548; --acc2: #A1887F; --chip: #F0E9E6; }
+[data-pal=pink]    { --bar: #AD1457; --acc: #D81B60; --acc2: #F06292; --chip: #FCE4EC; }
+[data-pal=magenta] { --bar: #6A1B6E; --acc: #9C27B0; --acc2: #C062D0; --chip: #F5E3F8; }
+:root.dark[data-pal=indigo], .dark [data-pal=indigo]   { --bar: #1a1f4d; --acc: #9fa8f0; --chip: #262b55; --tabon: #d9dcf8; }
+:root.dark[data-pal=cyan], .dark [data-pal=cyan]       { --bar: #062c47; --acc: #6cc6f2; --chip: #18364b; --tabon: #cbe9f8; }
+:root.dark[data-pal=olive], .dark [data-pal=olive]     { --bar: #232d0f; --acc: #b5cf72; --chip: #2e3a1c; --tabon: #e2edc6; }
+:root.dark[data-pal=amber], .dark [data-pal=amber]     { --bar: #3b2900; --acc: #ffc94d; --chip: #3d3118; --tabon: #fbe7b8; }
+:root.dark[data-pal=brown], .dark [data-pal=brown]     { --bar: #2d1f1b; --acc: #d7b3a6; --chip: #382a26; --tabon: #ecdcd6; }
+:root.dark[data-pal=pink], .dark [data-pal=pink]       { --bar: #4a0d2a; --acc: #f48fb1; --chip: #47202f; --tabon: #f9d3e1; }
+:root.dark[data-pal=magenta], .dark [data-pal=magenta] { --bar: #3a0f3d; --acc: #e19aee; --chip: #3f2244; --tabon: #f1d6f5; }
 :root.dark.black { --bg: #000000; --card: #0c0f13; --line: #1d232b; --grid: #20262e; }
 .cont { box-shadow: 0 4px 14px rgba(0,0,0,.22); }
 .pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; padding: 0 12px 12px; }

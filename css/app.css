@@ -370,7 +370,13 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 .circ figure.svgf { margin: 10px 0 16px; }
 .circ figure.svgf svg { display: block; width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; box-shadow: 0 0 0 1px var(--line); }
 .imgzoom.svgz svg { margin: auto; flex-shrink: 0; width: max(100%, 1150px); height: auto; display: block; }
-:root.dark .kc-fig { --k-ln: #d3dae4; --k-note: #9eaabb; --k-acc: #ffc94d; --k-dim: #8fb0ff; --k-fill: #1e2834; --k-bg: #151b23; --k-m1: #3a4a78; --k-m2: #4f6196; --k-val: #7db4ff; --k-vdc: #ff8a80; --k-idc: #7ee08a; --k-vac: #ffb74d; --k-iac: #b9a2ff; --k-grid: #232d3a; --k-pcb: #1c5a3a; --k-pcb2: #6fae8a; }
+:root.dark .kc-fig { --k-ln: #d3dae4; --k-note: #9eaabb; --k-acc: #ffc94d; --k-dim: #8fb0ff; --k-fill: #1e2834; --k-bg: #151b23; --k-m1: #3a4a78; --k-m2: #4f6196; --k-val: #7db4ff; --k-vdc: #ff8a80; --k-idc: #7ee08a; --k-vac: #ffb74d; --k-iac: #b9a2ff; --k-pdc: #ff79b0; --k-grid: #232d3a; --k-pcb: #1c5a3a; --k-pcb2: #6fae8a; }
+.circ .qpn { margin: -6px 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: .86em; line-height: 1.45; }
+.qpn .qpn-h { font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin-bottom: 2px; }
+.qpn .qpn-pn { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.qpn .qpn-pn b { font-size: 1.35em; color: var(--acc); }
+.qpn .qpn-pn span { color: var(--mute); }
+.qpn .qpn-n { margin-top: 4px; font-size: .88em; color: var(--mute); }
 .circ h4.go { cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
 .imgzoom { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.92); overflow: auto; display: flex; cursor: zoom-out; touch-action: pan-x pan-y; overscroll-behavior: contain; }
 .imgzoom img { margin: auto; flex-shrink: 0; max-width: none; width: auto; height: auto; display: block; }

@@ -1527,10 +1527,48 @@ function fillCirc(B, root) {
     try { op = circOp(B, JSON.parse(sv.dataset.net)); } catch (e) { op = null; }
     sv.querySelectorAll('text[data-m]').forEach(t => {
       const r = op && op.res[t.dataset.m] && op.res[t.dataset.m][t.dataset.k];
-      t.querySelectorAll('[data-q]').forEach(q => { q.textContent = engVal(B, r ? r[q.dataset.q] : NaN, q.dataset.q === 'v' ? 'V' : 'A', q.dataset.q === 'v' && Math.abs(r ? r.v : 0) >= 10 ? 4 : 3); });   // 10 mV steps from 10 V up, so the drops along a path add up to the supply
+      t.querySelectorAll('[data-q]').forEach(q => { q.textContent = engVal(B, r ? r[q.dataset.q] : NaN, { v: 'V', i: 'A', p: 'W' }[q.dataset.q], q.dataset.q === 'v' && Math.abs(r ? r.v : 0) >= 10 ? 4 : 3); });   // 10 mV steps from 10 V up, so the drops along a path add up to the supply
     });
     sv.querySelectorAll('[data-fq]').forEach(t => { if (op) t.textContent = engVal(B, op.f, 'Hz'); });
+    const fig = sv.closest('figure');
+    if (fig) { let box = fig.nextElementSibling; if (!box || !box.classList.contains('qpn')) { box = document.createElement('div'); box.className = 'qpn'; fig.after(box); } box.innerHTML = qpnHtml(B, sv.dataset.net, op); if (!box.innerHTML) box.remove(); }
   });
+}
+// ---- a well-known transistor whose ratings cover the drawn amplifier: [part, package, V max, I max, P max (W), needs a heatsink]
+const QPN = {
+  Q: [['BC547B', 'TO-92', 45, .1, .5], ['2N3904', 'TO-92', 40, .2, .625], ['2N2222A', 'TO-92', 40, .6, .625], ['BC337-40', 'TO-92', 45, .8, .625],
+      ['2N5551', 'TO-92', 160, .6, .625], ['MPSA42', 'TO-92', 300, .5, .625], ['BD139', 'TO-126', 80, 1.5, 12.5, 1], ['TIP31C', 'TO-220', 100, 3, 40, 1],
+      ['MJE340', 'TO-126', 300, .5, 20, 1], ['TIP41C', 'TO-220', 100, 6, 65, 1], ['2N3055', 'TO-3', 60, 15, 115, 1], ['MJL3281A', 'TO-264', 260, 15, 200, 1]],
+  M: [['2N7000', 'TO-92', 60, .2, .4], ['BS170', 'TO-92', 60, .5, .83], ['IRF510', 'TO-220', 100, 5.6, 43, 1], ['IRF540N', 'TO-220', 100, 33, 130, 1],
+      ['IRF740', 'TO-220', 400, 10, 125, 1], ['IRF840', 'TO-220', 500, 8, 125, 1], ['IRFP250N', 'TO-247', 200, 30, 214, 1]]
+};
+function qpnHtml(B, netJson, op) {
+  let net; try { net = JSON.parse(netJson); } catch (e) { return ''; }
+  const qs = net.e.filter(x => x.t === 'Q' || x.t === 'M'), dc = k => op && op.res[k] && op.res[k].dc;
+  if (!qs.length || !dc('Vcc') || !qs.every(q => dc(q.k))) return '';
+  const pt = B.lang === 'pt', fet = qs[0].t === 'M', vcc = dc('Vcc').v;
+  const sumV = qs.reduce((a, q) => a + dc(q.k).v, 0), iq = Math.max(...qs.map(q => dc(q.k).i)), pq = Math.max(...qs.map(q => dc(q.k).v * dc(q.k).i));
+  const rdc = (vcc - sumV) / iq, isat = rdc > 0 ? vcc / rdc : iq;   // DC load line: cut off at Vcc, saturated at Vcc / (resistance in series)
+  if (![vcc, iq, pq, isat].every(v => isFinite(v) && v > 0)) return '';
+  const need = [vcc * 1.25, isat * 1.25, pq * 2];
+  const fit = QPN[fet ? 'M' : 'Q'].filter(p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2]);
+  const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
+  const req = `${nV} ≥ ${ev(need[0], 'V')} · ${nI} ≥ ${ev(need[1], 'A')} · P ≥ ${ev(need[2], 'W')}`;
+  const why = pt
+    ? `Tensão: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cortado) + 25 %. Corrente: a de saturação na reta de carga DC, ${ev(isat, 'A')}, + 25 %. Potência: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} no ponto quiescente, ${ev(pq, 'W')}, × 2 (em classe A é a maior dissipação: o sinal só a reduz).`
+    : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %. Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`;
+  let body;
+  if (fit.length) {
+    const p = fit[0], alt = fit.slice(1, 3).map(a => a[0]).join(', ');
+    body = `<div class="qpn-pn"><b>${p[0]}</b><span>${fet ? 'MOSFET N' : 'NPN'} · ${p[1]}</span></div>`
+      + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}</div>`
+      + (alt ? `<div class="qpn-r">${pt ? 'Também servem' : 'Also suitable'}: ${alt}</div>` : '');
+  } else body = `<div class="qpn-r">${pt ? 'Nenhum transistor comum da lista atende; procure um com' : 'No common transistor on the list fits; look for one with'} ${req}.</div>`;
+  const note = fet
+    ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
+    : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
+  return `<div class="qpn-h">${pt ? 'Transistor sugerido' : 'Suggested transistor'}</div>${body}`
+    + `<div class="qpn-r">${pt ? 'Exigido (com margem)' : 'Required (with margin)'}: ${req}</div><div class="qpn-n">${why} ${note}</div>`;
 }
 // ---- voltage and current on every part of a drawn amplifier: nodal analysis of its netlist
 // DC: the sheet's quiescent currents drive the bias network (capacitors open); AC: small-signal model (gm, rπ, ro) at a mid-band frequency, peak values
@@ -1610,6 +1648,8 @@ function circOp(B, net) {
     const lim = { v: mx('v') * 1e-9, i: mx('i') * 1e-9 };
     for (const r of Object.values(res)) { const o = r[ac ? 'ac' : 'dc']; if (o) for (const q of ['v', 'i']) if (o[q] < lim[q]) o[q] = 0; }
   }
+  // average power: V·I in DC (what the supply delivers, for Vcc); a resistor also heats with the AC peak values, Vp·Ip / 2
+  for (const x of E) { const r = res[x.k], d = r && r.dc; if (!d) continue; d.p = x.t === 'C' || x.t === 'S' ? 0 : d.v * d.i + (x.t === 'R' && r.ac ? r.ac.v * r.ac.i / 2 : 0); }
   return { f, res };
 }
 function bindImages(body) {
@@ -2477,7 +2517,7 @@ table.t{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4px 0 8px}
 table.t th,table.t td{border:1px solid #dfe3ea;padding:2px 5px;text-align:right}table.t th{background:#f1f4f8}
 table.t td.txt,table.t th:first-child{text-align:left}table.t td.in{background:#FFF6D9}
 tr{break-inside:avoid}
-.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.circ svg,.circ img{width:100%;height:auto}
+.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.qpn{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;margin:-4px 0 12px;font-size:8.5pt;break-inside:avoid}.qpn-h{font-weight:700;text-transform:uppercase;color:#6b7480;font-size:7.5pt}.qpn-pn b{font-size:12pt;color:#1F3864;margin-right:6px}.qpn-pn span,.qpn-n{color:#6b7480}.qpn-n{font-size:7.5pt}.circ svg,.circ img{width:100%;height:auto}
 .circ h4{font-size:10pt;margin:8px 0 2px}
 figure.rch{margin:6px 0 10px;break-inside:avoid;text-align:center}figure.rch img{width:100%;max-width:640px}
 figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center}

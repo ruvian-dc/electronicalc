@@ -9,7 +9,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k)) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
 };
 // preferences also kept by the Android app itself; restored if the WebView storage lost them
-const KEEP = new Set(['theme', 'pal', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist']);
+const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist']);
 try { if (window.AndroidApp && AndroidApp.kvGet) for (const k of KEEP) if (localStorage.getItem(k) === null) { const v = AndroidApp.kvGet(k); if (v) localStorage.setItem(k, v); } } catch (e) { }
 
 // ------------------------------------------------------------------ i18n
@@ -17,7 +17,7 @@ const STR = {
   pt: {
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
-    lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema',
+    lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema', tint: 'Onde aplicar a cor', tintAcc: 'Só destaques', tintAll: 'App inteiro',
     palN: { blue: 'Azul', indigo: 'Índigo', cyan: 'Ciano', teal: 'Petróleo', green: 'Verde', olive: 'Oliva', amber: 'Âmbar', orange: 'Laranja', brown: 'Marrom', red: 'Vinho', pink: 'Rosa', magenta: 'Magenta', purple: 'Roxo', gray: 'Grafite' },
     sgRecent: 'Buscas recentes', sgTry: 'Sugestões', sgMaybe: 'Talvez você procure', sgClear: 'Limpar buscas recentes',
     collFav: 'Favoritos',
@@ -42,7 +42,7 @@ const STR = {
   en: {
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
-    lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour',
+    lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour', tint: 'Where to apply the colour', tintAcc: 'Accents only', tintAll: 'Whole app',
     palN: { blue: 'Blue', indigo: 'Indigo', cyan: 'Cyan', teal: 'Teal', green: 'Green', olive: 'Olive', amber: 'Amber', orange: 'Orange', brown: 'Brown', red: 'Wine', pink: 'Pink', magenta: 'Magenta', purple: 'Purple', gray: 'Graphite' },
     sgRecent: 'Recent searches', sgTry: 'Suggestions', sgMaybe: 'Maybe you mean', sgClear: 'Clear recent searches',
     collFav: 'Favourites',
@@ -74,6 +74,33 @@ const T = k => STR[lang][k];
 
 // ------------------------------------------------------------------ theme
 const PALS = ['blue', 'indigo', 'cyan', 'teal', 'green', 'olive', 'amber', 'orange', 'brown', 'red', 'pink', 'magenta', 'purple', 'gray'];
+// "whole app" option: backgrounds, cards, lines, text and icon tiles all take the theme's hue
+const PAL_ACC = { blue: '#2F5597', indigo: '#3949AB', cyan: '#0288D1', teal: '#12808E', green: '#2E7D46', olive: '#66802A', amber: '#B07800', orange: '#C2571A', brown: '#795548', red: '#A8324A', pink: '#D81B60', magenta: '#9C27B0', purple: '#5E35B1', gray: '#4A5260' };
+const TINT_VARS = ['--bg', '--card', '--line', '--grid', '--chip', '--mute', '--fg', '--tile'];
+function hexHsl(hx) {
+  const n = parseInt(hx.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l * 100];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s * 100, l * 100];
+}
+function hslHex(h, s, l) {
+  s /= 100; l /= 100;
+  const f = k => { const a = s * Math.min(l, 1 - l), x = (k + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(x - 3, 9 - x, 1)))); };
+  return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function tintApp(de, dark, black) {
+  const on = LS.get('tint', 'acc') === 'all';
+  de.classList.toggle('mono', on);
+  if (!on) { TINT_VARS.forEach(v => de.style.removeProperty(v)); return; }
+  const [h, s0] = hexHsl(PAL_ACC[de.dataset.pal] || PAL_ACC.blue), S = Math.min(s0, 90) / 100;
+  const c = (k, l) => hslHex(h, S * k * 100, l);
+  const v = dark
+    ? { '--bg': black ? '#000000' : c(.35, 8), '--card': black ? c(.35, 6) : c(.32, 12.5), '--line': black ? c(.25, 13) : c(.25, 20), '--grid': black ? c(.22, 15) : c(.22, 22), '--chip': black ? c(.35, 13) : c(.35, 19), '--mute': c(.18, 66), '--fg': c(.2, 92), '--tile': c(.6, 40) }
+    : { '--bg': c(.45, 94), '--card': c(.5, 98.5), '--line': c(.3, 86), '--grid': c(.3, 88), '--chip': c(.55, 89), '--mute': c(.2, 42), '--fg': c(.35, 13), '--tile': PAL_ACC[de.dataset.pal] || PAL_ACC.blue };
+  for (const k in v) de.style.setProperty(k, v[k]);
+}
 function applyTheme() {
   const t = LS.get('theme', 'auto'), de = document.documentElement;
   const dark = t === 'dark' || t === 'black' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -82,6 +109,7 @@ function applyTheme() {
   const pal = LS.get('pal', 'blue');
   de.dataset.pal = PALS.includes(pal) ? pal : 'blue';
   de.style.setProperty('--dfs', LS.get('dfs', 17) + 'px');
+  tintApp(de, dark, t === 'black');
   // system bars (Android) and the browser/PWA chrome follow the bar colour
   const bar = getComputedStyle(de).getPropertyValue('--bar').trim();
   if (bar) {
@@ -130,6 +158,24 @@ async function getBook(id, L) {
 
 // ------------------------------------------------------------------ chrome
 const view = $('#view'), tabs = $('#tabs'), nav = $('#nav');
+// "whole app" tint: the spreadsheets' own blue fills, borders and text take the theme's hue too
+function tintRgb(str) {
+  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(str || ''); if (!m) return null;
+  const hx = '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('');
+  const [h, s, l] = hexHsl(hx);
+  if (s < 12 || h < 190 || h > 265) return null;   // only the blues
+  const [ph, ps] = hexHsl(PAL_ACC[document.documentElement.dataset.pal] || PAL_ACC.blue);
+  return hslHex(ph, Math.min(100, s * Math.min(ps, 90) / 52), l);
+}
+function tintTree(root) {
+  if (!document.documentElement.classList.contains('mono') || document.documentElement.dataset.pal === 'blue') return;
+  const els = root.querySelectorAll ? [root, ...root.querySelectorAll('[style]')] : [];
+  for (const el of els) {
+    if (!el.style || !el.getAttribute || !el.getAttribute('style')) continue;
+    for (const pr of ['backgroundColor', 'color', 'borderColor']) { const v = tintRgb(el.style[pr]); if (v) el.style[pr] = v; }
+  }
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) tintTree(n); }).observe(view, { childList: true, subtree: true });
 function setBar(t1, t2, back, acts) {
   $('#t1').textContent = t1; $('#t2').textContent = t2 || '';
   $('#back').hidden = !back;
@@ -521,7 +567,8 @@ function showSet() {
     <div class="sec set"><div class="srow">${icon(IC.lang)}<span>${esc(T('lang'))}</span></div>${seg('lang', [['pt', 'Português'], ['en', 'English']], lang)}</div>
     <div class="sec set"><div class="srow">${icon(IC.moon)}<span>${esc(T('theme'))}</span></div>${seg('theme', [['auto', T('auto')], ['light', T('light')], ['dark', T('dark')], ['black', T('black')]], th)}</div>
     <div class="sec set"><div class="srow">${icon(IC.pal)}<span>${esc(T('accent'))}</span><b>${esc(T('palN')[LS.get('pal', 'blue')] || '')}</b></div>
-      <div class="pals">${PALS.map(k => `<button data-p="${k}" class="pal${k === LS.get('pal', 'blue') ? ' on' : ''}" aria-label="${esc(T('palN')[k])}"><i data-pal="${k}"></i><span>${esc(T('palN')[k])}</span></button>`).join('')}</div></div>
+      <div class="pals">${PALS.map(k => `<button data-p="${k}" class="pal${k === LS.get('pal', 'blue') ? ' on' : ''}" aria-label="${esc(T('palN')[k])}"><i data-pal="${k}"></i><span>${esc(T('palN')[k])}</span></button>`).join('')}</div>
+      <div class="srow sub"><span>${esc(T('tint'))}</span></div>${seg('tint', [['acc', T('tintAcc')], ['all', T('tintAll')]], LS.get('tint', 'acc'))}</div>
     <div class="sec set"><div class="srow">${icon(IC.textup)}<span>${esc(T('font'))}</span><b id="fsv">${LS.get('dfs', 17)}</b></div>
       <div class="fsr"><span style="font-size:13px">A</span><input type="range" min="13" max="26" id="fs" value="${LS.get('dfs', 17)}"><span style="font-size:22px">A</span></div>
       <div class="fsp" id="fsp">${esc(T('fontPrev'))}</div></div>
@@ -534,6 +581,7 @@ function showSet() {
     else { LS.set('theme', v); applyTheme(); }
     showSet();
   });
+  view.querySelectorAll('.seg[data-n=tint] button').forEach(b => b.onclick = e => { e.stopPropagation(); LS.set('tint', b.dataset.v); applyTheme(); showSet(); });
   view.querySelectorAll('.pals button').forEach(b => b.onclick = () => { LS.set('pal', b.dataset.p); applyTheme(); showSet(); });
   const r = $('#fs');
   const setFs = v => { LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); $('#fsv').textContent = v; };

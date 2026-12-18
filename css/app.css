@@ -371,6 +371,14 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 .circ figure.svgf svg { display: block; width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; box-shadow: 0 0 0 1px var(--line); }
 .imgzoom.svgz svg { margin: auto; flex-shrink: 0; width: max(100%, 1150px); height: auto; display: block; }
 :root.dark .kc-fig { --k-ln: #d3dae4; --k-note: #9eaabb; --k-acc: #ffc94d; --k-dim: #8fb0ff; --k-fill: #1e2834; --k-bg: #151b23; --k-m1: #3a4a78; --k-m2: #4f6196; --k-val: #7db4ff; --k-vdc: #ff8a80; --k-idc: #7ee08a; --k-vac: #ffb74d; --k-iac: #b9a2ff; --k-pdc: #ff79b0; --k-grid: #232d3a; --k-pcb: #1c5a3a; --k-pcb2: #6fae8a; }
+/* NPN ↔ PNP switch above an amplifier drawing */
+.circ .pnpsw { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 10px 0 -4px; font-size: .86em; color: var(--mute); }
+.tsw { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 2px; font: inherit; color: var(--mute); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tsw b { font-weight: 600; transition: color .2s; }
+.tsw b.sel { color: var(--acc); font-weight: 700; }
+.tsw i { position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--in-bg); box-shadow: inset 0 0 0 1px var(--line); flex: none; transition: background .2s; }
+.tsw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--acc); transition: transform .2s; }
+.tsw.on i::after { transform: translateX(18px); }
 .circ .qpn { margin: -6px 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: .86em; line-height: 1.45; }
 .qpn .qpn-h { font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin-bottom: 2px; }
 .qpn .qpn-pn { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

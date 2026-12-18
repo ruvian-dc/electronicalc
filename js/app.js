@@ -9,7 +9,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k)) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
 };
 // preferences also kept by the Android app itself; restored if the WebView storage lost them
-const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist']);
+const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist', 'pnp']);
 try { if (window.AndroidApp && AndroidApp.kvGet) for (const k of KEEP) if (localStorage.getItem(k) === null) { const v = AndroidApp.kvGet(k); if (v) localStorage.setItem(k, v); } } catch (e) { }
 
 // ------------------------------------------------------------------ i18n
@@ -1503,7 +1503,14 @@ function renderImages(B) {
       const m = /^img\/circ\/(.+)\.svg$/.exec(im.src);
       if (!m) return `<figure><img src="${esc(im.src)}" width="${im.w}" height="${im.h}" loading="lazy" alt=""></figure>`;
       if (!window.CIRC) { loadCirc().then(() => { if (calc && calc.B === B && document.contains($('#sheetbody'))) renderSheet(); }); return `<figure class="svgf" style="aspect-ratio:${im.w}/${im.h}"></figure>`; }
-      return `<figure class="svgf">${CIRC[m[1]] || ''}</figure>`;
+      const mk = m[1].replace(/_(pt|en)$/, '_p_$1');
+      if (!CIRC[mk]) return `<figure class="svgf">${CIRC[m[1]] || ''}</figure>`;
+      // amplifiers: switch between the NPN (N-channel) drawing and its mirror with a PNP (P-channel) part and a negative supply
+      const pnp = LS.get('pnp', false), fet = /^amp_c[sdg]_/.test(m[1]), pt = B.lang === 'pt';
+      const [ln, lp] = fet ? (pt ? ['Canal N', 'Canal P'] : ['N-channel', 'P-channel']) : ['NPN', 'PNP'];
+      return `<div class="pnpsw"><span>Transistor</span><button type="button" role="switch" aria-checked="${pnp}" class="tsw${pnp ? ' on' : ''}" data-pnp="1">`
+        + `<b class="${pnp ? '' : 'sel'}">${ln}</b><i></i><b class="${pnp ? 'sel' : ''}">${lp}</b></button></div>`
+        + `<figure class="svgf">${CIRC[pnp ? mk : m[1]] || ''}</figure>`;
     }).join('');
   }).join('') + '</div>';
 }
@@ -1531,7 +1538,7 @@ function fillCirc(B, root) {
     });
     sv.querySelectorAll('[data-fq]').forEach(t => { if (op) t.textContent = engVal(B, op.f, 'Hz'); });
     const fig = sv.closest('figure');
-    if (fig) { let box = fig.nextElementSibling; if (!box || !box.classList.contains('qpn')) { box = document.createElement('div'); box.className = 'qpn'; fig.after(box); } box.innerHTML = qpnHtml(B, sv.dataset.net, op); if (!box.innerHTML) box.remove(); }
+    if (fig) { let box = fig.nextElementSibling; if (!box || !box.classList.contains('qpn')) { box = document.createElement('div'); box.className = 'qpn'; fig.after(box); } box.innerHTML = qpnHtml(B, sv.dataset.net, op, LS.get('pnp', false)); if (!box.innerHTML) box.remove(); }
   });
 }
 // ---- a well-known transistor whose ratings cover the drawn amplifier: [part, package, V max, I max, P max (W), needs a heatsink]
@@ -1548,7 +1555,7 @@ const QPN = {
   N: [['BS250', 'TO-92', 45, .23, .83], ['IRF9510', 'TO-220', 100, 4, 43, 1], ['IRF9540N', 'TO-220', 100, 23, 140, 1],
       ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]]
 };
-function qpnHtml(B, netJson, op) {
+function qpnHtml(B, netJson, op, pnp) {
   let net; try { net = JSON.parse(netJson); } catch (e) { return ''; }
   const qs = net.e.filter(x => x.t === 'Q' || x.t === 'M'), dc = k => op && op.res[k] && op.res[k].dc;
   if (!qs.length || !dc('Vcc') || !qs.every(q => dc(q.k))) return '';
@@ -1570,9 +1577,13 @@ function qpnHtml(B, netJson, op) {
       + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}</div>`
       + (alt ? `<div class="qpn-r">${pt ? 'Também servem' : 'Also suitable'}: ${alt}</div>` : '');
   };
-  const body = pick(fit, fet ? (pt ? 'MOSFET canal N' : 'N-channel MOSFET') : 'NPN')
-    + `<div class="qpn-c">${fet ? (pt ? 'Canal P' : 'P-channel') : 'PNP'} — ${pt ? 'para a versão espelhada do circuito, com a fonte invertida' : 'for the mirrored version of the circuit, with the supply reversed'}</div>`
-    + pick(fitP, fet ? (pt ? 'MOSFET canal P' : 'P-channel MOSFET') : 'PNP');
+  // the part for the drawing on screen first; its complement for the mirrored circuit below
+  const kN = fet ? (pt ? 'MOSFET canal N' : 'N-channel MOSFET') : 'NPN', kP = fet ? (pt ? 'MOSFET canal P' : 'P-channel MOSFET') : 'PNP';
+  const sN = fet ? (pt ? 'Canal N' : 'N-channel') : 'NPN', sP = fet ? (pt ? 'Canal P' : 'P-channel') : 'PNP';
+  const mir = pt ? `para a versão espelhada do circuito, com a fonte ${pnp ? 'positiva' : 'negativa'}` : `for the mirrored version of the circuit, with a ${pnp ? 'positive' : 'negative'} supply`;
+  const body = pnp
+    ? pick(fitP, kP) + `<div class="qpn-c">${sN} — ${mir}</div>` + pick(fit, kN)
+    : pick(fit, kN) + `<div class="qpn-c">${sP} — ${mir}</div>` + pick(fitP, kP);
   const note = fet
     ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
     : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
@@ -1664,6 +1675,7 @@ function circOp(B, net) {
 function bindImages(body) {
   fillCirc(calc.B, body);
   body.querySelectorAll('figure.svgf svg').forEach(sv => sv.onclick = () => zoomView(sv.cloneNode(true), true));
+  body.querySelectorAll('[data-pnp]').forEach(bt => bt.onclick = () => { LS.set('pnp', !LS.get('pnp', false)); renderSheet(); });
   body.querySelectorAll('[data-go]').forEach(h => h.onclick = () => replaceRoute(`#/c/${calc.id}/${h.dataset.go}`, 1));
   body.querySelectorAll('figure img').forEach(img => img.onclick = () => {
     const im = new Image(); im.alt = ''; im.src = img.getAttribute('src'); zoomView(im, false);

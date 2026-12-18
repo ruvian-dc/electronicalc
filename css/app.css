@@ -377,6 +377,7 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 .qpn .qpn-pn b { font-size: 1.35em; color: var(--acc); }
 .qpn .qpn-pn span { color: var(--mute); }
 .qpn .qpn-n { margin-top: 4px; font-size: .88em; color: var(--mute); }
+.qpn .qpn-c { margin: 8px 0 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: .88em; color: var(--mute); }
 .circ h4.go { cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
 .imgzoom { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.92); overflow: auto; display: flex; cursor: zoom-out; touch-action: pan-x pan-y; overscroll-behavior: contain; }
 .imgzoom img { margin: auto; flex-shrink: 0; max-width: none; width: auto; height: auto; display: block; }

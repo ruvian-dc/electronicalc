@@ -1540,7 +1540,13 @@ const QPN = {
       ['2N5551', 'TO-92', 160, .6, .625], ['MPSA42', 'TO-92', 300, .5, .625], ['BD139', 'TO-126', 80, 1.5, 12.5, 1], ['TIP31C', 'TO-220', 100, 3, 40, 1],
       ['MJE340', 'TO-126', 300, .5, 20, 1], ['TIP41C', 'TO-220', 100, 6, 65, 1], ['2N3055', 'TO-3', 60, 15, 115, 1], ['MJL3281A', 'TO-264', 260, 15, 200, 1]],
   M: [['2N7000', 'TO-92', 60, .2, .4], ['BS170', 'TO-92', 60, .5, .83], ['IRF510', 'TO-220', 100, 5.6, 43, 1], ['IRF540N', 'TO-220', 100, 33, 130, 1],
-      ['IRF740', 'TO-220', 400, 10, 125, 1], ['IRF840', 'TO-220', 500, 8, 125, 1], ['IRFP250N', 'TO-247', 200, 30, 214, 1]]
+      ['IRF740', 'TO-220', 400, 10, 125, 1], ['IRF840', 'TO-220', 500, 8, 125, 1], ['IRFP250N', 'TO-247', 200, 30, 214, 1]],
+  // complementary parts, for the mirrored version of the circuit (supply reversed)
+  P: [['BC557B', 'TO-92', 45, .1, .5], ['2N3906', 'TO-92', 40, .2, .625], ['2N2907A', 'TO-92', 60, .6, .625], ['BC327-40', 'TO-92', 45, .8, .625],
+      ['2N5401', 'TO-92', 150, .6, .625], ['MPSA92', 'TO-92', 300, .5, .625], ['BD140', 'TO-126', 80, 1.5, 12.5, 1], ['TIP32C', 'TO-220', 100, 3, 40, 1],
+      ['MJE350', 'TO-126', 300, .5, 20, 1], ['TIP42C', 'TO-220', 100, 6, 65, 1], ['MJ2955', 'TO-3', 60, 15, 115, 1], ['MJL1302A', 'TO-264', 260, 15, 200, 1]],
+  N: [['BS250', 'TO-92', 45, .23, .83], ['IRF9510', 'TO-220', 100, 4, 43, 1], ['IRF9540N', 'TO-220', 100, 23, 140, 1],
+      ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]]
 };
 function qpnHtml(B, netJson, op) {
   let net; try { net = JSON.parse(netJson); } catch (e) { return ''; }
@@ -1551,23 +1557,26 @@ function qpnHtml(B, netJson, op) {
   const rdc = (vcc - sumV) / iq, isat = rdc > 0 ? vcc / rdc : iq;   // DC load line: cut off at Vcc, saturated at Vcc / (resistance in series)
   if (![vcc, iq, pq, isat].every(v => isFinite(v) && v > 0)) return '';
   const need = [vcc * 1.25, isat * 1.25, pq * 2];
-  const fit = QPN[fet ? 'M' : 'Q'].filter(p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2]);
+  const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2], fit = QPN[fet ? 'M' : 'Q'].filter(ok), fitP = QPN[fet ? 'N' : 'P'].filter(ok);
   const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
   const req = `${nV} ≥ ${ev(need[0], 'V')} · ${nI} ≥ ${ev(need[1], 'A')} · P ≥ ${ev(need[2], 'W')}`;
   const why = pt
     ? `Tensão: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cortado) + 25 %. Corrente: a de saturação na reta de carga DC, ${ev(isat, 'A')}, + 25 %. Potência: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} no ponto quiescente, ${ev(pq, 'W')}, × 2 (em classe A é a maior dissipação: o sinal só a reduz).`
     : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %. Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`;
-  let body;
-  if (fit.length) {
-    const p = fit[0], alt = fit.slice(1, 3).map(a => a[0]).join(', ');
-    body = `<div class="qpn-pn"><b>${p[0]}</b><span>${fet ? 'MOSFET N' : 'NPN'} · ${p[1]}</span></div>`
+  const pick = (list, kind) => {
+    if (!list.length) return `<div class="qpn-pn"><span>${kind}</span></div><div class="qpn-r">${pt ? 'Nenhum transistor comum da lista atende; procure um com' : 'No common transistor on the list fits; look for one with'} ${req}.</div>`;
+    const p = list[0], alt = list.slice(1, 3).map(a => a[0]).join(', ');
+    return `<div class="qpn-pn"><b>${p[0]}</b><span>${kind} · ${p[1]}</span></div>`
       + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}</div>`
       + (alt ? `<div class="qpn-r">${pt ? 'Também servem' : 'Also suitable'}: ${alt}</div>` : '');
-  } else body = `<div class="qpn-r">${pt ? 'Nenhum transistor comum da lista atende; procure um com' : 'No common transistor on the list fits; look for one with'} ${req}.</div>`;
+  };
+  const body = pick(fit, fet ? (pt ? 'MOSFET canal N' : 'N-channel MOSFET') : 'NPN')
+    + `<div class="qpn-c">${fet ? (pt ? 'Canal P' : 'P-channel') : 'PNP'} — ${pt ? 'para a versão espelhada do circuito, com a fonte invertida' : 'for the mirrored version of the circuit, with the supply reversed'}</div>`
+    + pick(fitP, fet ? (pt ? 'MOSFET canal P' : 'P-channel MOSFET') : 'PNP');
   const note = fet
     ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
     : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
-  return `<div class="qpn-h">${pt ? 'Transistor sugerido' : 'Suggested transistor'}</div>${body}`
+  return `<div class="qpn-h">${pt ? 'Transistores sugeridos' : 'Suggested transistors'}</div>${body}`
     + `<div class="qpn-r">${pt ? 'Exigido (com margem)' : 'Required (with margin)'}: ${req}</div><div class="qpn-n">${why} ${note}</div>`;
 }
 // ---- voltage and current on every part of a drawn amplifier: nodal analysis of its netlist
@@ -2517,7 +2526,7 @@ table.t{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4px 0 8px}
 table.t th,table.t td{border:1px solid #dfe3ea;padding:2px 5px;text-align:right}table.t th{background:#f1f4f8}
 table.t td.txt,table.t th:first-child{text-align:left}table.t td.in{background:#FFF6D9}
 tr{break-inside:avoid}
-.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.qpn{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;margin:-4px 0 12px;font-size:8.5pt;break-inside:avoid}.qpn-h{font-weight:700;text-transform:uppercase;color:#6b7480;font-size:7.5pt}.qpn-pn b{font-size:12pt;color:#1F3864;margin-right:6px}.qpn-pn span,.qpn-n{color:#6b7480}.qpn-n{font-size:7.5pt}.circ svg,.circ img{width:100%;height:auto}
+.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.qpn{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;margin:-4px 0 12px;font-size:8.5pt;break-inside:avoid}.qpn-h{font-weight:700;text-transform:uppercase;color:#6b7480;font-size:7.5pt}.qpn-pn b{font-size:12pt;color:#1F3864;margin-right:6px}.qpn-pn span,.qpn-n{color:#6b7480}.qpn-n{font-size:7.5pt}.qpn-c{border-top:1px solid #d5dbe5;margin-top:4px;padding-top:3px;color:#6b7480;font-size:7.5pt}.circ svg,.circ img{width:100%;height:auto}
 .circ h4{font-size:10pt;margin:8px 0 2px}
 figure.rch{margin:6px 0 10px;break-inside:avoid;text-align:center}figure.rch img{width:100%;max-width:640px}
 figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center}

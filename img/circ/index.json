@@ -424,5 +424,321 @@
     "h": 682
    }
   ]
+ },
+ "_repl": {
+  "filters": {
+   "pt": [
+    {
+     "src": "img/circ/flt_sk_lp_pt.svg",
+     "w": 580,
+     "h": 300
+    },
+    {
+     "src": "img/circ/flt_sk_hp_pt.svg",
+     "w": 580,
+     "h": 300
+    },
+    {
+     "src": "img/circ/flt_sk_bp_pt.svg",
+     "w": 580,
+     "h": 400
+    },
+    {
+     "src": "img/circ/flt_rc_lp_pt.svg",
+     "w": 320,
+     "h": 190
+    },
+    {
+     "src": "img/circ/flt_rc_hp_pt.svg",
+     "w": 320,
+     "h": 190
+    },
+    {
+     "src": "img/circ/flt_mfb_bp_pt.svg",
+     "w": 600,
+     "h": 330
+    },
+    {
+     "src": "img/circ/flt_mfb_lp_pt.svg",
+     "w": 600,
+     "h": 330
+    },
+    {
+     "src": "img/circ/flt_lad_lp_pt.svg",
+     "w": 640,
+     "h": 250
+    },
+    {
+     "src": "img/circ/flt_lad_hp_pt.svg",
+     "w": 640,
+     "h": 250
+    },
+    {
+     "src": "img/circ/flt_lad_bp_pt.svg",
+     "w": 640,
+     "h": 250
+    }
+   ],
+   "en": [
+    {
+     "src": "img/circ/flt_sk_lp_en.svg",
+     "w": 580,
+     "h": 300
+    },
+    {
+     "src": "img/circ/flt_sk_hp_en.svg",
+     "w": 580,
+     "h": 300
+    },
+    {
+     "src": "img/circ/flt_sk_bp_en.svg",
+     "w": 580,
+     "h": 400
+    },
+    {
+     "src": "img/circ/flt_rc_lp_en.svg",
+     "w": 320,
+     "h": 190
+    },
+    {
+     "src": "img/circ/flt_rc_hp_en.svg",
+     "w": 320,
+     "h": 190
+    },
+    {
+     "src": "img/circ/flt_mfb_bp_en.svg",
+     "w": 600,
+     "h": 330
+    },
+    {
+     "src": "img/circ/flt_mfb_lp_en.svg",
+     "w": 600,
+     "h": 330
+    },
+    {
+     "src": "img/circ/flt_lad_lp_en.svg",
+     "w": 640,
+     "h": 250
+    },
+    {
+     "src": "img/circ/flt_lad_hp_en.svg",
+     "w": 640,
+     "h": 250
+    },
+    {
+     "src": "img/circ/flt_lad_bp_en.svg",
+     "w": 640,
+     "h": 250
+    }
+   ]
+  },
+  "tia": {
+   "pt": [
+    {
+     "src": "img/circ/tia_basic_pt.svg",
+     "w": 720,
+     "h": 360
+    },
+    {
+     "src": "img/circ/tia_pd_pt.svg",
+     "w": 720,
+     "h": 360
+    },
+    {
+     "src": "img/circ/tia_err_pt.svg",
+     "w": 720,
+     "h": 360
+    }
+   ],
+   "en": [
+    {
+     "src": "img/circ/tia_basic_en.svg",
+     "w": 720,
+     "h": 360
+    },
+    {
+     "src": "img/circ/tia_pd_en.svg",
+     "w": 720,
+     "h": 360
+    },
+    {
+     "src": "img/circ/tia_err_en.svg",
+     "w": 720,
+     "h": 360
+    }
+   ]
+  },
+  "noise": {
+   "pt": [
+    {
+     "src": "img/circ/noise_res_pt.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_dut_pt.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_rx_pt.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_friis_pt.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_snr_pt.svg",
+     "w": 760,
+     "h": 330
+    }
+   ],
+   "en": [
+    {
+     "src": "img/circ/noise_res_en.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_dut_en.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_rx_en.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_friis_en.svg",
+     "w": 760,
+     "h": 300
+    },
+    {
+     "src": "img/circ/noise_snr_en.svg",
+     "w": 760,
+     "h": 330
+    }
+   ]
+  },
+  "mirror": {
+   "pt": [
+    {
+     "src": "img/circ/mir_idea_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_model_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_compl_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_npn_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_nmos_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_widlar_pt.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_casc_pt.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wide_pt.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wilson_pt.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wilson4_pt.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_betamult_pt.svg",
+     "w": 640,
+     "h": 520
+    }
+   ],
+   "en": [
+    {
+     "src": "img/circ/mir_idea_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_model_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_compl_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_npn_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_nmos_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_widlar_en.svg",
+     "w": 640,
+     "h": 470
+    },
+    {
+     "src": "img/circ/mir_casc_en.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wide_en.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wilson_en.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_wilson4_en.svg",
+     "w": 640,
+     "h": 520
+    },
+    {
+     "src": "img/circ/mir_betamult_en.svg",
+     "w": 640,
+     "h": 520
+    }
+   ]
+  }
  }
 }

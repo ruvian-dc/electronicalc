@@ -372,7 +372,13 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 .imgzoom.svgz svg { margin: auto; flex-shrink: 0; width: max(100%, 1150px); height: auto; display: block; }
 :root.dark .kc-fig { --k-ln: #d3dae4; --k-note: #9eaabb; --k-acc: #ffc94d; --k-dim: #8fb0ff; --k-fill: #1e2834; --k-bg: #151b23; --k-m1: #3a4a78; --k-m2: #4f6196; --k-val: #7db4ff; --k-vdc: #ff8a80; --k-idc: #7ee08a; --k-vac: #ffb74d; --k-iac: #b9a2ff; --k-pdc: #ff79b0; --k-grid: #232d3a; --k-pcb: #1c5a3a; --k-pcb2: #6fae8a; }
 /* NPN ↔ PNP switch above an amplifier drawing */
-.circ .pnpsw { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 10px 0 -4px; font-size: .86em; color: var(--mute); }
+.circ .pnpsw { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 22px; margin: 10px 0 -4px; font-size: .86em; color: var(--mute); }
+.circ .pnpsw .swg { display: inline-flex; align-items: center; gap: 8px; }
+/* load / signal source taken out: hidden in place, an open terminal shows instead; no source, no AC readings */
+.kc-fig [data-o="!rl"], .kc-fig [data-o="!src"] { display: none; }
+.norl .kc-fig [data-o="rl"], .nosrc .kc-fig [data-o="src"], .nosrc .kc-fig [data-k="ac"],
+.kc-fig.norl [data-o="rl"], .kc-fig.nosrc [data-o="src"], .kc-fig.nosrc [data-k="ac"] { display: none; }
+.norl .kc-fig [data-o="!rl"], .nosrc .kc-fig [data-o="!src"], .kc-fig.norl [data-o="!rl"], .kc-fig.nosrc [data-o="!src"] { display: inline; }
 .tsw { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 2px; font: inherit; color: var(--mute); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tsw b { font-weight: 600; transition: color .2s; }
 .tsw b.sel { color: var(--acc); font-weight: 700; }

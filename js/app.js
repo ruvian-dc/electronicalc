@@ -9,7 +9,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k)) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
 };
 // preferences also kept by the Android app itself; restored if the WebView storage lost them
-const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist', 'pnp']);
+const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist', 'pnp', 'norl', 'nosrc']);
 try { if (window.AndroidApp && AndroidApp.kvGet) for (const k of KEEP) if (localStorage.getItem(k) === null) { const v = AndroidApp.kvGet(k); if (v) localStorage.setItem(k, v); } } catch (e) { }
 
 // ------------------------------------------------------------------ i18n
@@ -145,6 +145,11 @@ async function getBook(id, L) {
   // the pictures of the workbook (circuit diagrams) get a tab of their own
   if ((r.meta.images || []).length && !B.meta.sheets.some(x => x.virt))
     B.meta.sheets.push({ name: L === 'pt' ? 'Circuito' : 'Circuit', state: 'visible', virt: 'img', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
+  if (id === 'mirror') for (const sh of B.meta.sheets) {
+    const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
+    if (h) sh.hr = [...new Set([...sh.hr, ...Array.from({ length: sh.nr - h[0] + 2 }, (_, i) => h[0] - 1 + i)])];
+  }
   // restore saved inputs
   const extra = LS.get('rows_' + key, {});
   for (const t of B.growTables()) if (extra[t.s + ':' + t.L]) B.setRows(t, extra[t.s + ':' + t.L]);
@@ -1504,13 +1509,19 @@ function renderImages(B) {
       if (!m) return `<figure><img src="${esc(im.src)}" width="${im.w}" height="${im.h}" loading="lazy" alt=""></figure>`;
       if (!window.CIRC) { loadCirc().then(() => { if (calc && calc.B === B && document.contains($('#sheetbody'))) renderSheet(); }); return `<figure class="svgf" style="aspect-ratio:${im.w}/${im.h}"></figure>`; }
       const mk = m[1].replace(/_(pt|en)$/, '_p_$1');
-      if (!CIRC[mk]) return `<figure class="svgf">${CIRC[m[1]] || ''}</figure>`;
-      // amplifiers: switch between the NPN (N-channel) drawing and its mirror with a PNP (P-channel) part and a negative supply
+      // a drawn figure in place of a workbook picture: no wider than drawn, so a small RC filter does not fill the screen
+      if (!CIRC[mk]) return `<figure class="svgf"${im.s >= 0 ? ` style="max-width:${im.w}px;margin-left:auto;margin-right:auto"` : ''}>${CIRC[m[1]] || ''}</figure>`;
+      // amplifiers: switch between the NPN (N-channel) drawing and its mirror with a PNP (P-channel) part and a negative supply,
+      // and take the load or the signal source out (they are hidden in place: nothing else in the drawing moves)
       const pnp = LS.get('pnp', false), fet = /^amp_c[sdg]_/.test(m[1]), pt = B.lang === 'pt';
       const [ln, lp] = fet ? (pt ? ['Canal N', 'Canal P'] : ['N-channel', 'P-channel']) : ['NPN', 'PNP'];
-      return `<div class="pnpsw"><span>Transistor</span><button type="button" role="switch" aria-checked="${pnp}" class="tsw${pnp ? ' on' : ''}" data-pnp="1">`
-        + `<b class="${pnp ? '' : 'sel'}">${ln}</b><i></i><b class="${pnp ? 'sel' : ''}">${lp}</b></button></div>`
-        + `<figure class="svgf">${CIRC[pnp ? mk : m[1]] || ''}</figure>`;
+      const [no, yes] = pt ? ['sem', 'com'] : ['off', 'on'];
+      const sw = (key, lab, a, b, on) => `<span class="swg"><span>${lab}</span><button type="button" role="switch" aria-checked="${on}" class="tsw${on ? ' on' : ''}" data-sw="${key}">`
+        + `<b class="${on ? '' : 'sel'}">${a}</b><i></i><b class="${on ? 'sel' : ''}">${b}</b></button></span>`;
+      const cls = (LS.get('norl', false) ? ' norl' : '') + (LS.get('nosrc', false) ? ' nosrc' : '');
+      return `<div class="pnpsw">${sw('pnp', 'Transistor', ln, lp, pnp)}${sw('norl', pt ? 'Carga' : 'Load', no, yes, !LS.get('norl', false))}`
+        + `${sw('nosrc', pt ? 'Fonte de sinal' : 'Signal source', no, yes, !LS.get('nosrc', false))}</div>`
+        + `<figure class="svgf${cls}">${CIRC[pnp ? mk : m[1]] || ''}</figure>`;
     }).join('');
   }).join('') + '</div>';
 }
@@ -1531,7 +1542,8 @@ function fillCirc(B, root) {
   root.querySelectorAll('text[data-cell]').forEach(t => { const [s, r, c] = t.dataset.cell.split(':').map(Number); const v = B.v(XL.cid(s, r, c)); t.textContent = engVal(B, t.dataset.neg && typeof v === 'number' ? -v : v, t.dataset.u); });
   root.querySelectorAll('svg[data-net]').forEach(sv => {
     let op = null;
-    try { op = circOp(B, JSON.parse(sv.dataset.net)); } catch (e) { op = null; }
+    const fg = sv.closest('figure'), noRL = !!(fg && fg.classList.contains('norl')), noS = !!(fg && fg.classList.contains('nosrc'));
+    try { const nt = JSON.parse(sv.dataset.net); if (noRL || noS) nt.e = nt.e.filter(x => !(noRL && x.k === 'RL') && !(noS && (x.k === 'vs' || x.k === 'RS'))); op = circOp(B, nt); } catch (e) { op = null; }
     sv.querySelectorAll('text[data-m]').forEach(t => {
       const r = op && op.res[t.dataset.m] && op.res[t.dataset.m][t.dataset.k];
       t.querySelectorAll('[data-q]').forEach(q => { q.textContent = engVal(B, r ? r[q.dataset.q] : NaN, { v: 'V', i: 'A', p: 'W' }[q.dataset.q], q.dataset.q === 'v' && Math.abs(r ? r.v : 0) >= 10 ? 4 : 3); });   // 10 mV steps from 10 V up, so the drops along a path add up to the supply
@@ -1677,6 +1689,7 @@ function circOp(B, net) {
     const inj = (i, I) => { if (!isFinite(I)) ok = false; else if (i >= 0) z[i][0] += I; };   // current pushed into node i
     const vsrc = (p, n, k, V) => { add(p, k, 1); add(n, k, -1); add(k, p, 1); add(k, n, -1); if (!isFinite(V)) ok = false; z[k][0] = V; };
     const vccs = (a, b, cp, cn, G) => { add(a, cp, G); add(a, cn, -G); add(b, cp, -G); add(b, cn, G); };   // G·(v_cp − v_cn) flowing a → b inside the part
+    for (let i = 0; i < nn; i++) add(i, i, 1e-12);   // gmin: a node left on a capacitor alone (load or source taken out) still solves in DC
     for (const x of E) {
       const [a, b, c] = x.ix, P = x.P;
       if (x.t === 'R') Y(a, b, 1 / x.val);
@@ -1718,8 +1731,8 @@ function circOp(B, net) {
 }
 function bindImages(body) {
   fillCirc(calc.B, body);
-  body.querySelectorAll('figure.svgf svg').forEach(sv => sv.onclick = () => zoomView(sv.cloneNode(true), true));
-  body.querySelectorAll('[data-pnp]').forEach(bt => bt.onclick = () => { LS.set('pnp', !LS.get('pnp', false)); renderSheet(); });
+  body.querySelectorAll('figure.svgf svg').forEach(sv => sv.onclick = () => { const c = sv.cloneNode(true); ['norl', 'nosrc'].forEach(k => { if (sv.closest('figure').classList.contains(k)) c.classList.add(k); }); zoomView(c, true); });
+  body.querySelectorAll('[data-sw]').forEach(bt => bt.onclick = () => { const k = bt.dataset.sw; LS.set(k, !LS.get(k, false)); renderSheet(); });
   body.querySelectorAll('[data-go]').forEach(h => h.onclick = () => replaceRoute(`#/c/${calc.id}/${h.dataset.go}`, 1));
   body.querySelectorAll('figure img').forEach(img => img.onclick = () => {
     const im = new Image(); im.alt = ''; im.src = img.getAttribute('src'); zoomView(im, false);

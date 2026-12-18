@@ -145,6 +145,9 @@ async function getBook(id, L) {
   // the pictures of the workbook (circuit diagrams) get a tab of their own
   if ((r.meta.images || []).length && !B.meta.sheets.some(x => x.virt))
     B.meta.sheets.push({ name: L === 'pt' ? 'Circuito' : 'Circuit', state: 'visible', virt: 'img', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // quantization error: a live drawing of how each sample becomes a code
+  if (id === 'quant' && window.QuantViz && !B.meta.sheets.some(x => x.virt === 'viz'))
+    B.meta.sheets.push({ name: L === 'pt' ? 'Visualização' : 'Visual', state: 'visible', virt: 'viz', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
   if (id === 'mirror') for (const sh of B.meta.sheets) {
     const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
@@ -620,7 +623,7 @@ function fmtLit(B, nf) {
   const code = B.meta.fmts[nf] || '';
   if (litCache.has(code)) return litCache.get(code);
   const m = code.split(';')[0].replace(/\[[^\]]*\]/g, '').match(/[0#?]\s*(?:\\\s|_.)?\s*"\s*([^"]{1,12}?)\s*"\s*$/);
-  const r = m ? m[1] : ''; litCache.set(code, r); return r;
+  const r = m ? supUnit(m[1]) : ''; litCache.set(code, r); return r;
 }
 function splitUnit(B, nf, si, un) {
   const lit = fmtLit(B, nf);
@@ -664,7 +667,7 @@ function fmtSI(B, v, nf) {
     }
     if (!Number.isInteger(v)) { let ms = (+v.toPrecision(6)).toString(); if (!/e/.test(ms)) { if (B.lang === 'pt') ms = ms.replace('.', ','); return { num: ms, pre: '' }; } }
   }
-  return { num: XL.fmtValue(v, code, B.lang), pre: '' };
+  return { num: supUnit(XL.fmtValue(v, code, B.lang)), pre: '' };
 }
 const SUF = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
 function parseInput(s, pct) {
@@ -809,8 +812,11 @@ function fixTxt(B, s) {
   if (B.lang === 'pt') s = fixPT(s);
   s = appWord(B, s);
   if (B._ser && B._ser !== 'E24') s = s.replace(/\bE24\b/g, B._ser);
-  return s.replace(/ -> /g, ' → ');
+  return supUnit(s.replace(/ -> /g, ' → '));
 }
+// area / volume units typed as mm2, cm3, in2 … in the workbooks read mm², cm³, in² in the app
+const SUP_RE = /\b(mm|cm|dm|km|m|µm|μm|um|in|ft)([234])(?![\w.,]?\d)\b/g;
+function supUnit(s) { return typeof s === 'string' && /[a-z][234]/.test(s) ? s.replace(SUP_RE, (w, u, d) => u + '²³⁴'[d - 2]) : s; }
 
 // ---- commercial series (amplifier workbooks keep an E24 lookup table in _e24lb/_e24m; the app can swap in E12)
 const ESER = {
@@ -1106,7 +1112,7 @@ async function showCalc(id, s, gridMode) {
   const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
     const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
   }, STORE.isFav(id) ? 'lit' : '');
-  setBar(it[lang], sh.name, true, [favBtn, iconBtn(IC.book, T('deriv'), () => openDocFor(id)), iconBtn(IC.more, T('more'), () => calcMenu(id, s, gridMode))]);
+  setBar(it[lang], sh.name, true, [favBtn, ...(it.docs[lang].length ? [iconBtn(IC.book, T('deriv'), () => openDocFor(id))] : []), iconBtn(IC.more, T('more'), () => calcMenu(id, s, gridMode))]);
   // tabs
   tabs.hidden = false;
   const vi = visible.map(([, i]) => i);
@@ -1785,6 +1791,12 @@ function renderSheet() {
   const body = $('#sheetbody');
   const y = window.scrollY;
   calc.refs = []; calc.charts = [];
+  if (B.meta.sheets[s].virt === 'viz') {
+    $('#keys').hidden = true;
+    body.innerHTML = QuantViz.html(B, XL.cid);
+    QuantViz.bind(body, B, XL.cid, (id, v) => setVal({ id }, v));
+    return;
+  }
   if (B.meta.sheets[s].virt === 'img') { $('#keys').hidden = true; body.innerHTML = renderImages(B); bindImages(body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
@@ -1803,7 +1815,9 @@ function renderSheet() {
   for (const gr of groups) { const ch = gr.items.filter(b => b.type === 'chart' && b.anch); if (ch.length) gr.items = [...gr.items.filter(b => !ch.includes(b)), ...ch]; }
   const hdrStyle = st => {
     const bg = st.bg && st.bg !== 'FFFFFF' ? '#' + st.bg : null;
-    const fg = st.fg && st.fg !== '000000' ? '#' + st.fg : (bg && isDark(st.bg) ? '#fff' : null);
+    let fg = st.fg && st.fg !== '000000' ? '#' + st.fg : (bg && isDark(st.bg) ? '#fff' : null);
+    // the workbook's grey-on-pale headers fail contrast (and on the dark card even more): fall back to black/white
+    if (fg && st.fg && cRatio(st.fg, st.bg && st.bg !== 'FFFFFF' ? st.bg : (document.documentElement.classList.contains('dark') ? '18202B' : 'FFFFFF')) < 4.5) fg = bg ? (isDark(st.bg) ? '#fff' : '#1d232b') : null;
     return (bg ? `background:${bg};` : '') + (fg ? `color:${fg};` : (bg ? 'color:#1d232b;' : ''));
   };
   const chev = `<i class="chev">${icon(IC.chev)}</i>`;
@@ -1950,6 +1964,8 @@ function renderSheet() {
     setTimeout(() => { const el = document.querySelector(`#sheetbody [data-cid="${cid}"]`); if (!el) return; for (let sec; (sec = el.closest('.coll'));) toggleColl(sec, false); const row = el.closest('.it') || el; row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); pulseHint(row); }, 120);
   }
 }
+function lumi(h) { const c = [0, 2, 4].map(i => { const v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function cRatio(a, b) { const x = lumi(a), y = lumi(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
 function isDark(hex) { const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000 < 140; }
 
 function cellRef(B, c, mode) {   // registers a live value element
@@ -2086,7 +2102,10 @@ function renderTable(B, t) {
   };
   const body = t.rows.map((sg, i) => rowHtml(sg, false).replace('<tr', i >= LIM ? '<tr class="x" hidden' : '<tr') + vrows(sg)).join('');
   const head = t.hdr.map(h => rowHtml(h, true)).join('');
-  const more = t.rows.length > LIM + 4 ? `<button class="more" data-n="${t.rows.length}">${esc(T('showAll')(t.rows.length))}</button>` : '';
+  // reference tables the user wants whole (AWG gauges): never folded behind "show all"
+  const c0 = t.rows[0] && (t.rows[0].label || t.rows[0].vals[0]), sh0 = c0 && B.meta.sheets[Math.floor(c0.id / 10000000)];
+  const whole = sh0 && /^(Fios AWG|AWG Wires)$/.test(sh0.name);
+  const more = !whole && t.rows.length > LIM + 4 ? `<button class="more" data-n="${t.rows.length}">${esc(T('showAll')(t.rows.length))}</button>` : '';
   const fixed = more ? body : body.replace(/<tr class="x" hidden/g, '<tr');
   return `<div class="tblw"><table class="t fit">${head}${fixed}</table></div>${more}`;
 }

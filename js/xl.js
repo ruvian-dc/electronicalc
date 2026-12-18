@@ -384,8 +384,8 @@ function fmtNumber(x, code, loc) {
     if (ip === '0' && minInt === 0) ip = '';
     while (ip.length < minInt) ip = '0' + ip;
     if (sec.thou) ip = groupThou(ip, tsep);
-    body = ip + (nd > 0 ? (dp ? dsep + dp : (sec.decPh.includes('0') ? '' : dsep)) : '');
-    if (nd > 0 && !dp && !sec.decPh.includes('0')) body = ip + dsep;
+    // Excel prints "24," for 0.## when no decimal is left; the app drops the lone separator
+    body = ip + (nd > 0 && dp ? dsep + dp : '');
   }
   if (sign && Number(body.replace(/[^\d]/g, '')) === 0 && !sec.sci) sign = '';
   return (neg ? '' : sign) + sec.pre + body + sec.post;

@@ -178,8 +178,9 @@ class Chart {
       if (isBar) return;
       const mk = s.marker && s.marker !== 'none' ? s.marker : (s.noline ? 'circle' : null);
       if (!mk || s.pts.length > 400) return;
-      const yf = s.y2 ? Y2 : Y, rad = s.noline ? 5.5 : 4;
-      g.fillStyle = '#' + s.color; g.strokeStyle = ring; g.lineWidth = 2;
+      const many = s.pts.length > 40;   // dense series get smaller dots so the curve under them stays visible
+      const yf = s.y2 ? Y2 : Y, rad = many ? (s.noline ? 3.6 : 2.8) : (s.noline ? 5.5 : 4);
+      g.fillStyle = '#' + s.color; g.strokeStyle = ring; g.lineWidth = many ? 1 : 2;
       for (const p of s.pts) {
         const xv = d.categorical ? p[2] : p[0];
         if (p[1] === null || xv === null || !isFinite(p[1]) || (sy.log && p[1] <= 0) || (sx.log && xv <= 0)) continue;

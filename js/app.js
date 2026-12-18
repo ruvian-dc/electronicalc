@@ -1080,7 +1080,7 @@ async function showTool(it) {
   const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
     const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
   }, STORE.isFav(id) ? 'lit' : '');
-  setBar(it[lang], catName(it.cat), true, [favBtn]);
+  setBar(it[lang], catName(it.cat), true, [favBtn, ...(TOOL_REP.has(it.cat) ? [iconBtn(IC.more, T('more'), () => toolMenu(it))] : [])]);
   view.innerHTML = '<div id="toolbody" class="toolbody"></div>';
   try { await TL.render(id, $('#toolbody'), { lang, toast, loadScript }); }
   catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -1123,6 +1123,16 @@ async function showCalc(id, s, gridMode) {
   if (B._last === undefined) B._last = LS.get('last_' + B.key, null);
   view.innerHTML = '<div id="sheetbody"></div>';
   renderSheet();
+}
+// quick-tool calculators (not pinouts, tables or part search) save a PDF report too
+const TOOL_REP = new Set(['tcod', 'tbas', 'tcir', 'tcnv']);
+function toolMenu(it) {
+  openSheet(`<h4>${esc(it[lang])}</h4>
+    <button class="mi" data-a="rep">${icon(IC.doc)}${esc(T('repSave'))}</button>
+    <button class="mi" data-a="ropen">${icon(IC.folder)}${esc(T('repOpen'))}</button>`, sh => {
+    sh.querySelector('[data-a=rep]').onclick = () => reportDialog(null, it);
+    sh.querySelector('[data-a=ropen]').onclick = () => afterSheet(() => pickReport());
+  });
 }
 function calcMenu(id, s, gridMode) {
   const B = calc.B;
@@ -1937,17 +1947,11 @@ function renderSheet() {
     B.calc(); renderSheet();
     if (op > 0) { const ins = document.querySelectorAll(`#sheetbody button.addpt[data-gt="${btn.dataset.gt}"]`)[0]; const tr = ins && ins.closest('tr').previousElementSibling; const f = tr && tr.querySelector('input'); if (f) f.focus(); }
   });
-  body.querySelectorAll('.more').forEach(btn => btn.onclick = () => {
-    const tb = btn.previousElementSibling.querySelector('table');
-    const exp = tb.classList.toggle('all');
-    tb.querySelectorAll('tr.x').forEach(tr => tr.hidden = !exp);
-    btn.textContent = exp ? T('showLess') : T('showAll')(+btn.dataset.n);
-  });
+
   body.querySelectorAll('.cl[data-ck]').forEach(el => { const h = el.querySelector(':scope > .sh, :scope > .cap, :scope > .sub'); if (h) h.onclick = e => { if (e.target.closest('.seg, button, input, a')) return; toggleColl(el); }; });
   bindSeries(body, false);
   body.querySelectorAll('.dli[data-go]').forEach(el => el.onclick = () => { const ns = +el.dataset.go; replaceRoute(`#/c/${calc.id}/${ns}`, calc.vi.indexOf(ns) > calc.vi.indexOf(s) ? 1 : -1); });
   body.querySelectorAll('.cmt').forEach(c => c.onclick = (e) => { e.stopPropagation(); openSheet(`<div class="note rt" style="padding:18px 16px;font-size:14px;color:var(--fg)">${richText(c.dataset.t)}</div>`); });
-  body.querySelectorAll('small.clip').forEach(sm => sm.onclick = (e) => { e.stopPropagation(); sm.classList.toggle('clip'); });
   body.querySelectorAll('.it').forEach(row => { if (!row.querySelector('input,select') && row.querySelector('.v[data-k]')) { row.classList.add('tap'); row.onclick = () => resultMenu(row); } });
   // a calculated value right above its "Escolha o valor real" field: a button copies it there unrounded (theoretical design)
   calc.refs.forEach((r, i) => {
@@ -2043,7 +2047,7 @@ function renderItem(B, sg) {
     lastCalcOut = null;
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
   const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${esc(unit)}</span>` : '';
-  const nh = notes ? `<small class="${notes.length > 110 ? 'clip' : ''}">${mathLab(notes)}</small>` : '';
+  const nh = notes ? `<small>${mathLab(notes)}</small>` : '';
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
@@ -2086,7 +2090,6 @@ function renderTable(B, t) {
     }
     return h + '</tr>';
   };
-  const LIM = 14;
   // a growable point table: the extra points the user added go after its last row, then the add/remove buttons
   const vrows = sg => {
     const g = B.growAt(calc.s, sg.r);
@@ -2100,14 +2103,10 @@ function renderTable(B, t) {
     }
     return h + `<tr class="addpt"><td colspan="${cols.length}"><button class="addpt" data-gt="${g.s}:${g.L}" data-op="1">+ ${esc(T('addPt'))}</button>${g.n ? `<button class="addpt rm" data-gt="${g.s}:${g.L}" data-op="-1">− ${esc(T('rmPt'))}</button>` : ''}</td></tr>`;
   };
-  const body = t.rows.map((sg, i) => rowHtml(sg, false).replace('<tr', i >= LIM ? '<tr class="x" hidden' : '<tr') + vrows(sg)).join('');
+  const body = t.rows.map(sg => rowHtml(sg, false) + vrows(sg)).join('');
   const head = t.hdr.map(h => rowHtml(h, true)).join('');
-  // reference tables the user wants whole (AWG gauges): never folded behind "show all"
-  const c0 = t.rows[0] && (t.rows[0].label || t.rows[0].vals[0]), sh0 = c0 && B.meta.sheets[Math.floor(c0.id / 10000000)];
-  const whole = sh0 && /^(Fios AWG|AWG Wires)$/.test(sh0.name);
-  const more = !whole && t.rows.length > LIM + 4 ? `<button class="more" data-n="${t.rows.length}">${esc(T('showAll')(t.rows.length))}</button>` : '';
-  const fixed = more ? body : body.replace(/<tr class="x" hidden/g, '<tr');
-  return `<div class="tblw"><table class="t fit">${head}${fixed}</table></div>${more}`;
+  // every table is shown whole: no "show all" folding
+  return `<div class="tblw"><table class="t fit">${head}${body}</table></div>`;
 }
 // sheet tables: each column takes the width of its widest entry instead of fixed minimums. Input boxes size to the
 // longest value of their column; long texts still wrap, but not below the shorter of their one-line width and a floor
@@ -2451,6 +2450,9 @@ const REP_URL = 'electronicalc://abrir?d=';
 const REP_RE = /electronicalc:\/\/abrir\?d=([A-Za-z0-9_-]+)/;
 function b64uEnc(str) { let s = ''; for (const x of new TextEncoder().encode(str)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function b64uDec(code) { const s = atob(code.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); }
+function toolCode(it, name) {
+  return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 1, t: 1, id: it.id, lang, name, ts: Date.now(), tl: LS.get('tl_' + it.id, {}) }));
+}
 function projectCode(B, name) {
   return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 1, id: B.id, lang: B.lang, name, ts: Date.now(), in: LS.get('in_' + B.key, {}), rows: LS.get('rows_' + B.key, {}), eser: LS.get('eser_' + B.id, null) }));
 }
@@ -2461,6 +2463,12 @@ function importCode(code) {
   if (!it) { alert(T('repBad')); return null; }
   const when = new Date(st.ts || Date.now()).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en');
   if (!confirm(T('repAsk')(st.name || it[lang], it[lang], when))) return null;
+  if (st.t) {   // a quick tool: its saved fields
+    if (st.tl && Object.keys(st.tl).length) LS.set('tl_' + st.id, st.tl); else localStorage.removeItem('tl_' + st.id);   // empty: the tool's defaults
+    LS.set('rname_' + st.id, st.name || '');
+    toast(T('repLoaded'));
+    return '#/c/' + st.id;
+  }
   const keys = [st.id + '_' + st.lang];
   LS.set('in_' + keys[0], st.in || {}); LS.set('rows_' + keys[0], st.rows || {});
   if (st.lang !== lang) {   // the other language's copy has the same cells; its text choices (lists) keep their own values
@@ -2497,24 +2505,30 @@ function pickReport() {
   };
   inp.click();
 }
-function reportDialog(B) {
-  const it = itemOf(B.id);
+function reportDialog(B, tool) {
+  const it = tool || itemOf(B.id);
   openSheet(`<h4>${esc(T('repSave'))}</h4><div class="repf">
-    <label>${esc(T('repName'))}<input id="rn" value="${esc(LS.get('rname_' + B.id, '') || '')}" placeholder="${esc(it[lang])}" autocomplete="off"></label>
+    <label>${esc(T('repName'))}<input id="rn" value="${esc(LS.get('rname_' + it.id, '') || '')}" placeholder="${esc(it[lang])}" autocomplete="off"></label>
     <label>${esc(T('repNotes'))}<textarea id="rnt" rows="3"></textarea></label>
     <p class="note">${esc(T('repSaveHint'))}</p>
     <button class="btn pri" id="rgo">${icon(IC.doc)}${esc(T('repGo'))}</button></div>`, sh => {
     sh.querySelector('#rgo').onclick = () => {
       const name = sh.querySelector('#rn').value.trim(), notes = sh.querySelector('#rnt').value.trim();
-      LS.set('rname_' + B.id, name);
-      afterSheet(() => saveReport(B, name || it[lang], notes));
+      LS.set('rname_' + it.id, name);
+      afterSheet(() => tool ? saveToolReport(tool, name || it[lang], notes) : saveReport(B, name || it[lang], notes));
     };
   });
 }
 async function saveReport(B, name, notes) {
   toast(T('repPrinting'));
   try { await loadCirc(); } catch (e) { }
-  const html = reportHtml(B, name, notes);
+  printHtml(reportHtml(B, name, notes), name);
+}
+function saveToolReport(it, name, notes) {
+  toast(T('repPrinting'));
+  printHtml(toolReportHtml(it, name, notes), name);
+}
+function printHtml(html, name) {
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
   const job = (name + ' ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (AND && AND.printReport) { AND.printReport(job, html); return; }
@@ -2577,6 +2591,37 @@ function reportSheet(B, s) {
     return div.innerHTML;
   } finally { calc.s = keep.s; calc.refs = keep.refs; lastCalcOut = keepLast; }
 }
+// the quantization visual tab: its drawings and worked numbers, without the sliders
+function reportViz(B) {
+  if (!window.QuantViz) return '';
+  const div = document.createElement('div'); div.innerHTML = QuantViz.html(B, XL.cid);
+  div.querySelectorAll('.qvctl').forEach(e => e.remove());
+  return div.innerHTML;
+}
+// a quick tool's report: its screen as it is now, fields turned into marked values
+function toolReportHtml(it, name, notes) {
+  const src = $('#toolbody'), div = document.createElement('div');
+  div.innerHTML = src ? src.innerHTML : '';
+  if (src) { const a = src.querySelectorAll('input,select'), b = div.querySelectorAll('input,select'); b.forEach((el, i) => { if (a[i]) el.value = a[i].value; }); }
+  const iv = t => { const e = document.createElement('b'); e.className = 'iv'; e.textContent = t; return e; };
+  div.querySelectorAll('select').forEach(el => el.replaceWith(iv(el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value)));
+  div.querySelectorAll('input').forEach(el => { if (el.type === 'range' || el.type === 'checkbox') el.remove(); else el.replaceWith(iv(el.value || '—')); });
+  div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });
+  div.querySelectorAll('.seg').forEach(el => { const on = el.querySelector('button.on'); const p = document.createElement('p'); p.className = 'segv'; if (on) p.appendChild(iv(on.textContent)); el.replaceWith(p); });
+  div.querySelectorAll('.sw').forEach(el => el.remove());
+  div.querySelectorAll('button, .loading, .spin').forEach(e => e.remove());
+  div.querySelectorAll('details').forEach(d => d.open = true);
+  const now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'long', timeStyle: 'short' });
+  const meta = [[T('repCalc'), it[lang]], [T('repDate'), now], [T('repApp'), 'ElectroniCalc ' + APPVER]];
+  return `<!DOCTYPE html><html lang="${lang === 'pt' ? 'pt-BR' : 'en'}"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${REP_CSS}</style></head><body>
+<div class="top"><div class="brand">ElectroniCalc · ${esc(T('repTitle'))}</div><h1>${esc(name)}</h1>${name !== it[lang] ? `<p class="sub">${esc(it[lang])}</p>` : ''}
+<div class="meta">${meta.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div></div>
+${notes ? `<div class="box"><h2>${esc(T('repNotesH'))}</h2><p>${esc(notes).replace(/\n/g, '<br>')}</p></div>` : ''}
+<p class="legend">${esc(T('repLegend'))}</p>
+<div class="tool">${div.innerHTML}</div>
+<div class="reopen"><h2>${esc(T('repReopen'))}</h2><p>${esc(T('repReopenTxt'))}</p><a class="rc" href="${REP_URL + toolCode(it, name)}">&nbsp;</a></div>
+</body></html>`;
+}
 function reportCirc(B) {
   const div = document.createElement('div'); div.innerHTML = renderImages(B);
   fillCirc(B, div);
@@ -2622,6 +2667,14 @@ figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;displa
 .legend{font-size:8.5pt;color:#5b6573;margin:4px 0 0}
 .reopen{margin-top:16px;border:1.5px dashed #2F5597;border-radius:6px;padding:8px 11px;break-inside:avoid;font-size:9pt}
 .reopen h2{border:0;margin:0 0 3px;font-size:10.5pt}.reopen .rc{display:block;width:1px;height:1px;overflow:hidden;color:transparent;text-decoration:none;font-size:1px;line-height:1px}
+.tool .sec{margin:0 0 8px;break-inside:avoid-page}.tool .cap{font-size:10.5pt;font-weight:700;color:#1F3864;margin:10px 0 3px;padding:3px 7px;background:#E8EEF8;border-radius:4px;break-after:avoid}
+.tool .sub{font-size:9.5pt;font-weight:600;color:#1d232b;margin:6px 7px 2px}.tool .it.tw{justify-content:flex-start;gap:8px}.tool .segv{margin:3px 7px}
+.tool svg{max-width:100%;height:auto}.tool .rsvg{display:block;width:300px;margin:4px auto}.tool .bandrow{display:flex;justify-content:space-between;padding:2px 7px;border-bottom:1px solid #edf0f4}
+.tool .pdraw svg{display:block;max-width:420px;margin:4px auto}
+.qviz,.qvbody{display:block}.qvf{margin:6px 0;break-inside:avoid;text-align:center}.qvf svg{width:100%;max-width:640px;height:auto}
+.qv2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qvs{border:1px solid #d7dde6;border-radius:6px;padding:6px 9px;margin:6px 0}
+.qvs h4{margin:6px 0 3px;font-size:10pt;color:#1F3864}.qvr{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;gap:2px 8px;padding:2px 0;border-top:1px solid #edf0f4;font-size:8.5pt;break-inside:avoid}
+.qvr .qa{font-style:italic}.qvr .qc{text-align:right}.qvr .ok{color:#2e7d32}.qvr .bad{color:#c62828}.qvnote{font-size:8.5pt;color:#5b6573}
 math{font-size:1em}`;
 function reportHtml(B, name, notes) {
   const it = itemOf(B.id);
@@ -2643,7 +2696,7 @@ function reportHtml(B, name, notes) {
   let body = '';
   for (const s of sheets) {
     const sh = B.meta.sheets[s];
-    const h = sh.virt === 'img' ? reportCirc(B) : reportSheet(B, s);
+    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'viz' ? reportViz(B) : reportSheet(B, s);
     if (h) body += `<h2>${esc(sh.name)}</h2>${h}`;
   }
   const url = REP_URL + projectCode(B, name);

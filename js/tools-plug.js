@@ -175,8 +175,8 @@ function mcuDb(kind, host, U) {
     if (st.sort !== 'n') res = res.slice().sort((a, b) => (a[st.sort] || 0) - (b[st.sort] || 0) || a.n.localeCompare(b.n));
     const F = new Set(favs());
     h += `<div class="icn">${res.length} ${esc(T(['microcontroladores', 'microcontrollers']))}</div><div class="iclist">`;
-    h += res.slice(0, lim).map(d => `<button class="icr" data-n="${esc(d.n)}"><span class="icnm"><b>${esc(d.n)}${F.has(d.n) ? ' ★' : ''}</b><small>${esc(famOf(d))}</small></span><span class="icd">${esc(line(d))}</span><i>${d.np || '?'}</i></button>`).join('');
-    h += '</div>' + (res.length > lim ? `<button class="more mmore">${esc(T(['Mostrar mais', 'Show more']))} (${res.length - lim})</button>` : '') + (res.length ? '' : `<div class="empty">${esc(T(['Nada encontrado.', 'Nothing found.']))}</div>`) + '</div>';
+    h += res.map(d => `<button class="icr" data-n="${esc(d.n)}"><span class="icnm"><b>${esc(d.n)}${F.has(d.n) ? ' ★' : ''}</b><small>${esc(famOf(d))}</small></span><span class="icd">${esc(line(d))}</span><i>${d.np || '?'}</i></button>`).join('');
+    h += '</div>' + (res.length ? '' : `<div class="empty">${esc(T(['Nada encontrado.', 'Nothing found.']))}</div>`) + '</div>';
     h += `<div class="sec"><div class="note">${esc(T([`Dados de ${D.devs.length} dispositivos extraídos dos pacotes oficiais de suporte a dispositivos da Microchip (versão ${D.ver}). A contagem de periféricos vem dos registradores de cada chip: confirme no datasheet antes de projetar.`, `Data for ${D.devs.length} devices taken from Microchip’s official device family packs (version ${D.ver}). Peripheral counts come from each chip’s registers: confirm in the datasheet before designing.`]))}</div></div>`;
     host.innerHTML = h;
     const qi = host.querySelector('#mq');
@@ -187,7 +187,6 @@ function mcuDb(kind, host, U) {
     on('mfl', 'fl'); on('mram', 'ram'); on('mpins', 'pins'); on('msort', 'sort');
     host.querySelectorAll('.mneed button').forEach(b => b.onclick = () => { const k = b.dataset.n; st.need = st.need.includes(k) ? st.need.filter(x => x !== k) : [...st.need, k]; lim = 80; save(); list(); });
     const cl = host.querySelector('.mclr'); if (cl) cl.onclick = () => { st.fl = st.ram = st.pins = 0; st.need = []; save(); list(); };
-    const mm = host.querySelector('.mmore'); if (mm) mm.onclick = () => { lim += 120; list(); };
     host.querySelectorAll('.icr').forEach(b => b.onclick = () => { st.sel = b.dataset.n; st.pk = null; save(); detail(); window.scrollTo(0, 0); });
   };
   const detail = async () => {

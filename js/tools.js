@@ -913,7 +913,6 @@ function resHtml(rows) {
 }
 function tblHtml(t) {
   const body = `<div class="tblw"><table class="t tt"><thead><tr>${t.h.map(c => `<th>${esc(tx(c))}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  if (t.coll) return `<details class="tdet"><summary>${esc(tx(t.cap))}</summary>${body}</details>`;
   return (t.cap ? `<div class="sub">${esc(tx(t.cap))}</div>` : '') + body;
 }
 function renderForm(def, host) {

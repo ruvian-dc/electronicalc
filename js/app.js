@@ -1525,10 +1525,10 @@ function engVal(B, v, u, d = 3) {
   let k = v === 0 ? 3 : P.findIndex(([m]) => Math.abs(v) >= m * 0.9995); if (k < 0) k = P.length - 1;
   let n = +(v / P[k][0]).toPrecision(d);
   if (Math.abs(n) >= 1000 && k > 0) { k--; n = +(v / P[k][0]).toPrecision(d); }
-  return String(n).replace('.', B.lang === 'pt' ? ',' : '.') + '\u2009' + P[k][1] + u;
+  return String(n).replace('.', B.lang === 'pt' ? ',' : '.').replace('-', '\u2212') + '\u2009' + P[k][1] + u;
 }
 function fillCirc(B, root) {
-  root.querySelectorAll('text[data-cell]').forEach(t => { const [s, r, c] = t.dataset.cell.split(':').map(Number); t.textContent = engVal(B, B.v(XL.cid(s, r, c)), t.dataset.u); });
+  root.querySelectorAll('text[data-cell]').forEach(t => { const [s, r, c] = t.dataset.cell.split(':').map(Number); const v = B.v(XL.cid(s, r, c)); t.textContent = engVal(B, t.dataset.neg && typeof v === 'number' ? -v : v, t.dataset.u); });
   root.querySelectorAll('svg[data-net]').forEach(sv => {
     let op = null;
     try { op = circOp(B, JSON.parse(sv.dataset.net)); } catch (e) { op = null; }
@@ -1555,6 +1555,43 @@ const QPN = {
   N: [['BS250', 'TO-92', 45, .23, .83], ['IRF9510', 'TO-220', 100, 4, 43, 1], ['IRF9540N', 'TO-220', 100, 23, 140, 1],
       ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]]
 };
+// minimum DC current gain (hFE) against collector current, [I_C (A), hFE min]: the datasheets' guaranteed minima at their test currents
+// (ON Semiconductor / Fairchild / ST); points marked ~ are read off the typical curves, scaled to the minimum. Between points: linear in log I_C.
+const HFE = {
+  BC547B: [[1e-5, 90], [1e-4, 150], [2e-3, 200], [2e-2, 200], [.1, 120]],          // 2 mA guaranteed; others ~
+  BC557B: [[1e-5, 90], [1e-4, 150], [2e-3, 200], [2e-2, 200], [.1, 120]],
+  '2N3904': [[1e-4, 40], [1e-3, 70], [1e-2, 100], [5e-2, 60], [.1, 30]],
+  '2N3906': [[1e-4, 60], [1e-3, 80], [1e-2, 100], [5e-2, 60], [.1, 30]],
+  '2N2222A': [[1e-4, 35], [1e-3, 50], [1e-2, 75], [.15, 100], [.5, 40]],
+  '2N2907A': [[1e-4, 75], [1e-3, 100], [1e-2, 100], [.15, 100], [.5, 50]],
+  'BC337-40': [[1e-3, 200], [.1, 250], [.3, 60]],                                  // 1 mA ~
+  'BC327-40': [[1e-3, 200], [.1, 250], [.3, 40]],
+  '2N5551': [[1e-3, 80], [1e-2, 80], [5e-2, 30]],
+  '2N5401': [[1e-3, 50], [1e-2, 60], [5e-2, 50]],
+  MPSA42: [[1e-3, 25], [1e-2, 40], [3e-2, 40]],
+  MPSA92: [[1e-3, 25], [1e-2, 40], [3e-2, 25]],
+  BD139: [[5e-3, 25], [.15, 40], [.5, 25]],
+  BD140: [[5e-3, 25], [.15, 40], [.5, 25]],
+  TIP31C: [[3e-2, 20], [1, 25], [3, 10]],                                          // 30 mA ~
+  TIP32C: [[3e-2, 20], [1, 25], [3, 10]],
+  MJE340: [[1e-2, 25], [5e-2, 30], [.3, 25]],                                      // 10 mA and 300 mA ~
+  MJE350: [[1e-2, 25], [5e-2, 30], [.3, 25]],
+  TIP41C: [[3e-2, 20], [.3, 30], [3, 15]],                                         // 30 mA ~
+  TIP42C: [[3e-2, 20], [.3, 30], [3, 15]],
+  '2N3055': [[.1, 15], [4, 20], [10, 5]],                                          // 100 mA ~
+  MJ2955: [[.1, 15], [4, 20], [10, 5]],
+  MJL3281A: [[.1, 75], [3, 75], [5, 60], [8, 45]],
+  MJL1302A: [[.1, 75], [3, 75], [5, 60], [8, 45]],
+};
+function hfeAt(part, ic) {
+  const t = HFE[part]; if (!t) return NaN;
+  if (ic <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (ic <= t[i][0]) {
+    const [x0, y0] = t[i - 1], [x1, y1] = t[i], f = Math.log(ic / x0) / Math.log(x1 / x0);
+    return y0 + f * (y1 - y0);
+  }
+  return t[t.length - 1][1];
+}
 function qpnHtml(B, netJson, op, pnp) {
   let net; try { net = JSON.parse(netJson); } catch (e) { return ''; }
   const qs = net.e.filter(x => x.t === 'Q' || x.t === 'M'), dc = k => op && op.res[k] && op.res[k].dc;
@@ -1564,17 +1601,24 @@ function qpnHtml(B, netJson, op, pnp) {
   const rdc = (vcc - sumV) / iq, isat = rdc > 0 ? vcc / rdc : iq;   // DC load line: cut off at Vcc, saturated at Vcc / (resistance in series)
   if (![vcc, iq, pq, isat].every(v => isFinite(v) && v > 0)) return '';
   const need = [vcc * 1.25, isat * 1.25, pq * 2];
-  const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2], fit = QPN[fet ? 'M' : 'Q'].filter(ok), fitP = QPN[fet ? 'N' : 'P'].filter(ok);
+  // BJT: the part must also reach the sheet's beta at each transistor's own quiescent collector current (hFE falls at low and at high I_C)
+  const bref = !fet && qs[0].p && qs[0].p.beta, beta = bref ? B.v(XL.cid(2, bref[0], bref[1])) : NaN, hasB = typeof beta === 'number' && isFinite(beta) && beta > 0;
+  const ics = qs.map(q => dc(q.k).i), icq = Math.min(...ics);
+  const hmin = p => Math.min(...ics.map(i => hfeAt(p[0], i)));
+  const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2] && (!hasB || hmin(p) >= beta), fit = QPN[fet ? 'M' : 'Q'].filter(ok), fitP = QPN[fet ? 'N' : 'P'].filter(ok);
   const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
-  const req = `${nV} ≥ ${ev(need[0], 'V')} · ${nI} ≥ ${ev(need[1], 'A')} · P ≥ ${ev(need[2], 'W')}`;
+  const fmtN = v => String(Math.round(v));
+  const req = `${nV} ≥ ${ev(need[0], 'V')} · ${nI} ≥ ${ev(need[1], 'A')} · P ≥ ${ev(need[2], 'W')}` + (hasB ? ` · h<sub>FE</sub> ≥ ${fmtN(beta)} ${pt ? 'com' : 'at'} I<sub>C</sub> = ${ev(icq, 'A')}` : '');
   const why = pt
     ? `Tensão: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cortado) + 25 %. Corrente: a de saturação na reta de carga DC, ${ev(isat, 'A')}, + 25 %. Potência: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} no ponto quiescente, ${ev(pq, 'W')}, × 2 (em classe A é a maior dissipação: o sinal só a reduz).`
-    : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %. Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`;
+    + (hasB ? ` Ganho: o h<sub>FE</sub> mínimo garantido do modelo na corrente de coletor quiescente (${ev(icq, 'A')}) precisa alcançar o β da planilha, ${fmtN(beta)}; o h<sub>FE</sub> cai em correntes muito baixas e nas altas, então um modelo que atinge o β na corrente de teste do datasheet pode não atingir aqui. h<sub>FE</sub> mínimo tirado das tabelas dos datasheets; onde elas não dão valor, das curvas típicas, aproximado.` : '')
+    : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %. Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`
+    + (hasB ? ` Gain: the part’s guaranteed minimum h<sub>FE</sub> at the quiescent collector current (${ev(icq, 'A')}) must reach the sheet’s β = ${fmtN(beta)}; h<sub>FE</sub> drops at very low and at high currents, so a part that meets β at its datasheet test current can fall short here. Minimum h<sub>FE</sub> from the datasheet tables; where they give no figure, from the typical curves, approximate.` : '');
   const pick = (list, kind) => {
     if (!list.length) return `<div class="qpn-pn"><span>${kind}</span></div><div class="qpn-r">${pt ? 'Nenhum transistor comum da lista atende; procure um com' : 'No common transistor on the list fits; look for one with'} ${req}.</div>`;
     const p = list[0], alt = list.slice(1, 3).map(a => a[0]).join(', ');
     return `<div class="qpn-pn"><b>${p[0]}</b><span>${kind} · ${p[1]}</span></div>`
-      + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}</div>`
+      + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}${hasB && HFE[p[0]] ? ` · h<sub>FE</sub> ≥ ${fmtN(hmin(p))} ${pt ? 'com' : 'at'} ${ev(icq, 'A')}` : ''}</div>`
       + (alt ? `<div class="qpn-r">${pt ? 'Também servem' : 'Also suitable'}: ${alt}</div>` : '');
   };
   // the part for the drawing on screen first; its complement for the mirrored circuit below
@@ -1586,7 +1630,7 @@ function qpnHtml(B, netJson, op, pnp) {
     : pick(fit, kN) + `<div class="qpn-c">${sP} — ${mir}</div>` + pick(fitP, kP);
   const note = fet
     ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
-    : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
+    : hasB ? '' : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
   return `<div class="qpn-h">${pt ? 'Transistores sugeridos' : 'Suggested transistors'}</div>${body}`
     + `<div class="qpn-r">${pt ? 'Exigido (com margem)' : 'Required (with margin)'}: ${req}</div><div class="qpn-n">${why} ${note}</div>`;
 }

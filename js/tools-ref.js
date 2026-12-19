@@ -5,10 +5,10 @@ const EXT = G.TOOLS_EXT = G.TOOLS_EXT || {};
 // a page = list of blocks: { cap, h: [cols], rows, note } | { html } | { note }
 function page(host, U, blocks, opts) {
   const sec = b => {
-    if (b.html) return `<div class="sec">${b.cap ? `<div class="cap">${U.esc(U.tx(b.cap))}</div>` : ''}${typeof b.html === 'function' ? b.html(U) : b.html}${b.note ? `<div class="note">${U.esc(U.tx(b.note))}</div>` : ''}</div>`;
-    if (!b.rows) return `<div class="sec"><div class="cap">${U.esc(U.tx(b.cap || ['Observações', 'Notes']))}</div><div class="note">${U.esc(U.tx(b.note))}</div></div>`;
-    const cells = r => r.map((c, i) => `<td class="${b.num && b.num.includes(i) ? '' : 'txt'}">${U.esc(U.tx(c))}</td>`).join('');
-    return `<div class="sec">${b.cap ? `<div class="cap">${U.esc(U.tx(b.cap))}</div>` : ''}<div class="tblw"><table class="t rt"><thead><tr>${b.h.map(c => `<th>${U.esc(U.tx(c))}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${cells(r)}</tr>`).join('')}</tbody></table></div>${b.note ? `<div class="note">${U.esc(U.tx(b.note))}</div>` : ''}</div>`;
+    if (b.html) return `<div class="sec">${b.cap ? `<div class="cap">${U.esc(U.tx(b.cap))}</div>` : ''}${typeof b.html === 'function' ? b.html(U) : b.html}${b.note ? `<div class="note">${(window.MathText ? MathText.sup : String)(U.esc(U.tx(b.note)))}</div>` : ''}</div>`;
+    if (!b.rows) return `<div class="sec"><div class="cap">${U.esc(U.tx(b.cap || ['Observações', 'Notes']))}</div><div class="note">${(window.MathText ? MathText.sup : String)(U.esc(U.tx(b.note)))}</div></div>`;
+    const cells = r => r.map((c, i) => `<td class="${b.num && b.num.includes(i) ? '' : 'txt'}">${(window.MathText ? MathText.sup : String)(U.esc(U.tx(c)))}</td>`).join('');
+    return `<div class="sec">${b.cap ? `<div class="cap">${U.esc(U.tx(b.cap))}</div>` : ''}<div class="tblw"><table class="t rt"><thead><tr>${b.h.map(c => `<th>${U.esc(U.tx(c))}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${cells(r)}</tr>`).join('')}</tbody></table></div>${b.note ? `<div class="note">${(window.MathText ? MathText.sup : String)(U.esc(U.tx(b.note)))}</div>` : ''}</div>`;
   };
   let h = '';
   if (opts && opts.search) h += `<div class="search rs"><input id="rq" type="search" placeholder="${U.esc(U.tx(['Filtrar…', 'Filter…']))}" autocomplete="off"></div>`;

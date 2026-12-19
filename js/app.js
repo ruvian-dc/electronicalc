@@ -627,6 +627,8 @@ function fmtLit(B, nf) {
 }
 function splitUnit(B, nf, si, un) {
   const lit = fmtLit(B, nf);
+  // "1/s" can't take a prefix letter ("m1/s"): write the power of ten out
+  if (si.pre && /^\d/.test(un || lit)) { const e = +Object.keys(PRE).find(k => PRE[k] === si.pre); return [si.num, '×10' + (e < 0 ? '⁻' : '') + String(Math.abs(e)).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) + ' ' + (un || lit)]; }
   if (si.pre) return [si.num, si.pre + (un || lit)];
   const t = String(si.num).trim(), tail = un || lit;
   if (tail && t.endsWith(tail) && /\d/.test(t.slice(0, -tail.length))) return [t.slice(0, -tail.length).trim(), tail];
@@ -815,8 +817,15 @@ function fixTxt(B, s) {
   return supUnit(s.replace(/ -> /g, ' → '));
 }
 // area / volume units typed as mm2, cm3, in2 … in the workbooks read mm², cm³, in² in the app
-const SUP_RE = /\b(mm|cm|dm|km|m|µm|μm|um|in|ft)([234])(?![\w.,]?\d)\b/g;
-function supUnit(s) { return typeof s === 'string' && /[a-z][234]/.test(s) ? s.replace(SUP_RE, (w, u, d) => u + '²³⁴'[d - 2]) : s; }
+const SUP_RE = /(^|[^A-Za-z0-9_À-ÿ\u0370-\u03ff]|Ae_|_(?=[cm]m))(mm|cm|dm|km|m|µm|μm|um|in|ft)([234])(?![\w.,]?\d)\b|(H\/)(N)(2)\b/g;
+// integer powers typed with a caret: Vov^2 → Vov², z^-1 → z⁻¹ (the other exponents become <sup> in MathText.sup)
+const CAR_RE = /\^([-−]?)(\d)(?![\d.,]?\d|[A-Za-z(])/g;
+function supUnit(s) {
+  if (typeof s !== 'string') return s;
+  if (/[A-Za-z][234]/.test(s)) s = s.replace(SUP_RE, (w, p, u, d, p2, u2, d2) => (u ? p + u : p2 + u2) + '²³⁴'[(d || d2) - 2]);
+  return s.includes('^') ? s.replace(CAR_RE, (w, g, d) => (g ? '⁻' : '') + '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) : s;
+}
+const escSup = s => window.MathText ? MathText.sup(esc(supUnit(s))) : esc(s);
 
 // ---- commercial series (amplifier workbooks keep an E24 lookup table in _e24lb/_e24m; the app can swap in E12)
 const ESER = {
@@ -1472,7 +1481,7 @@ function renderDoc(B, s) {
       const lab = cells.find(x => x !== num && x.c.c < num.c.c), after = cells.find(x => x.c.c > num.c.c);
       const un = after && after.t.length <= 12 && looksUnit(after.t) ? after.t : '';
       const k = cellRef(B, num.c, 'out');
-      put('its', `<div class="it tap"><div class="lb">${esc(lab ? lab.t : '')}</div><div class="vv"><span class="v" data-k="${k}" data-cid="${num.c.id}"></span><span class="u" data-unit="${esc(un)}">${esc(un)}</span></div></div>`);
+      put('its', `<div class="it tap"><div class="lb">${esc(lab ? lab.t : '')}</div><div class="vv"><span class="v" data-k="${k}" data-cid="${num.c.id}"></span><span class="u" data-unit="${esc(un)}">${escSup(un)}</span></div></div>`);
       continue;
     }
     if (cells.length === 1) {
@@ -1480,12 +1489,12 @@ function renderDoc(B, s) {
       const long = isLongTxt(t) || t.length > 110;
       // a first line that only repeats the tab's name ("Notas" on the Notas tab) is redundant
       if (out.length === 1 && !card && nameOnly(t, B.meta.sheets[s].name)) continue;
-      if (subOk && hero && !long && t.length > 40 && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${esc(t)}</p>`); continue; }
+      if (subOk && hero && !long && t.length > 40 && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${escSup(t)}</p>`); continue; }
       if (!long && isHeadSt(st)) {
         if (!hero) { flush(); hero = true; subOk = true; out.push(`<h3 class="ih">${icon(IC.info)}<span>${esc(t)}</span></h3>`); continue; }
         flush(); subOk = false; out.push(`<h4 class="ih2">${mathLab(t)}</h4>`); continue;
       }
-      if (subOk && hero && !long && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${esc(t)}</p>`); continue; }
+      if (subOk && hero && !long && st.bg && isDark(st.bg)) { subOk = false; out.push(`<p class="hsub">${escSup(t)}</p>`); continue; }
       subOk = false;
       // "TITLE IN CAPS\n\nbody" → its own heading + card
       const m = t.match(/^([^\n]{3,90})\n\s*\n([\s\S]+)$/);
@@ -1874,7 +1883,7 @@ function renderSheet() {
         heroDone = true;
         out.push(`<h3 class="ih">${icon(IC.info)}<span>${esc(gr.hdr.txt)}</span></h3>`);
         const nx = groups[i + 1];
-        if (!t.length && nx && nx.hdr && !txtOf(nx).length && nx.hdr.txt.length > 30) { out.push(`<p class="hsub">${esc(nx.hdr.txt)}</p>`); i += 2; continue; }
+        if (!t.length && nx && nx.hdr && !txtOf(nx).length && nx.hdr.txt.length > 30) { out.push(`<p class="hsub">${escSup(nx.hdr.txt)}</p>`); i += 2; continue; }
       } else if (compact(gr)) {
         const ttl = gr.hdr.txt.replace(/^[►▶▸→•]\s*/, '');
         const norm = x => x.toLowerCase().replace(/^\d+\s*[-–.]?\s*/, '').trim();
@@ -2023,14 +2032,14 @@ function pfxButton(B, c, unit) {
   ref.pfx = pf;
   return `<button type="button" class="pfx" data-pk="${calc.refs.length - 1}" title="${esc(T('pfxTip'))}"></button>`;
 }
-function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" data-t="${esc(t)}">i</span>` : ''; }
+function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" data-t="${esc(supUnit(t))}">i</span>` : ''; }
 
 // "Escolha o valor real" right under a calculated value: flag a chosen value far from the calculated one
 const CHOSEN = /^(escolha o valor real|choose the actual value)$/i;
 const DEV_WARN = 0.10, DEV_BAD = 0.30;   // E12 rounding stays within ~10 %; beyond 30 % the design targets drift visibly
 let lastCalcOut = null, lastCalcCap = false;
 function renderItem(B, sg) {
-  if (!sg.vals.length) return `<div class="note">${esc([sg.label, ...sg.units, ...sg.notes].filter(Boolean).map(c => textOf(B, c)).join(' '))}</div>`;
+  if (!sg.vals.length) return `<div class="note">${escSup([sg.label, ...sg.units, ...sg.notes].filter(Boolean).map(c => textOf(B, c)).join(' '))}</div>`;
   const st = sg.vals[0] ? B.meta.styles[sg.vals[0].st] : {};
   const { lab, unit } = segUnit(B, sg);
   const notes = sg.notes.map(n => textOf(B, n)).filter(Boolean).join(' · ');
@@ -2047,7 +2056,7 @@ function renderItem(B, sg) {
     if (lastCalcOut && CHOSEN.test(lab.trim()) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
     lastCalcOut = null;
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
-  const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${esc(unit)}</span>` : '';
+  const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${escSup(unit)}</span>` : '';
   const nh = notes ? `<small>${mathLab(notes)}</small>` : '';
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
@@ -2071,7 +2080,7 @@ function renderTable(B, t) {
     if (!isHdr && sg.textOnly && sg.texts.length === 1) {
       const st = B.meta.styles[sg.texts[0].st];
       const sty = st.bg ? `background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}` : '';
-      return `<tr class="grp"><td colspan="${cols.length}" style="${sty}">${esc(textOf(B, sg.texts[0]))}</td></tr>`;
+      return `<tr class="grp"><td colspan="${cols.length}" style="${sty}">${escSup(textOf(B, sg.texts[0]))}</td></tr>`;
     }
     let h = '<tr>';
     for (const col of cols) {
@@ -2081,11 +2090,11 @@ function renderTable(B, t) {
       const st = B.meta.styles[c.st];
       if (isHdr || sg.textOnly) {
         const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
-        h += `<th${sty}>${esc(textOf(B, c))}</th>`; continue;
+        h += `<th${sty}>${escSup(textOf(B, c))}</th>`; continue;
       }
       if (c.inp) { const ih = inputHtml(B, c, 'ti'), pb = pfxButton(B, c, ''); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
-      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${esc(textOf(B, c))}${nt ? `<span class="cmt" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
-      if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${esc(textOf(B, c))}${comment(B, c)}</td>`; continue; }
+      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${escSup(textOf(B, c))}${nt ? `<span class="cmt" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
+      if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${escSup(textOf(B, c))}${comment(B, c)}</td>`; continue; }
       const k = cellRef(B, c, 'out');
       h += `<td data-k="${k}"${colHdr[col] ? ` data-hu="${esc(colHdr[col].trim())}"` : ''}></td>`;
     }
@@ -2162,12 +2171,12 @@ function renderGrid(B, s) {
       const e = byPos.get(key);
       if (!e) { h += `<td${span}></td>`; continue; }
       const st = B.meta.styles[e[2]];
-      const sty = (st.bg ? `background:#${st.bg};` : '') + (st.fg && st.fg !== '000000' ? `color:#${st.fg};` : (st.bg ? 'color:#1d232b;' : '')) + (st.b ? 'font-weight:700;' : '') + (st.i ? 'font-style:italic;' : '') + (st.h === 'center' ? 'text-align:center;' : '') + (st.h === 'right' ? 'text-align:right;' : '');
+      const sty = (st.bg ? `background:#${st.bg};` : '') + (st.fg && st.fg !== '000000' && (st.bg || !isDark(st.fg)) ? `color:#${st.fg};` : (st.bg ? 'color:#1d232b;' : '')) + (st.b ? 'font-weight:700;' : '') + (st.i ? 'font-style:italic;' : '') + (st.h === 'center' ? 'text-align:center;' : '') + (st.h === 'right' ? 'text-align:right;' : '');
       const cell = { r, c, st: e[2], nf: e[3], f: e[4] === 'f', inp: e[5] === 1, id: XL.cid(s, r, c) };
       for (const d of dvs) if (r >= d.r[0] && r <= d.r[2] && c >= d.r[1] && c <= d.r[3]) { cell.dv = d; if (!cell.f) cell.inp = true; }
       const wr = st.w ? ' wr' : '';
       if (cell.inp) { h += `<td class="in${wr}"${span} style="${sty}">${inputHtml(B, cell, 'gi')}</td>`; continue; }
-      if (!cell.f) { const v = e[4] === '\u0001f' ? 'f' : e[4]; const num = typeof v === 'number'; h += `<td class="${wr}"${span} style="${sty}${num && !st.h ? 'text-align:right;' : ''}">${esc(num ? fmt(B, v, e[3]) : v === null ? '' : String(v))}</td>`; continue; }
+      if (!cell.f) { const v = e[4] === '\u0001f' ? 'f' : e[4]; const num = typeof v === 'number'; h += `<td class="${wr}"${span} style="${sty}${num && !st.h ? 'text-align:right;' : ''}">${num ? esc(fmt(B, v, e[3])) : v === null ? '' : escSup(String(v))}</td>`; continue; }
       const k = cellRef(B, cell, 'grid');
       h += `<td class="${wr}"${span} data-k="${k}" style="${sty}"></td>`;
     }
@@ -2384,7 +2393,7 @@ function fillRefs(B, root) {
       } else if (document.activeElement !== el || el.dataset.force) {
         const si = fmtSI(B, v, c.nf);
         const u = el.parentElement && el.parentElement.querySelector('.u');
-        if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); el.value = t; u.textContent = ut; u.hidden = false; }
+        if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); el.value = t; u.innerHTML = escSup(ut); u.hidden = false; }
         else el.value = si.pre ? si.num + ' ' + si.pre : si.num;
       }
       if (ref.dev) devBadge(B, ref, el);
@@ -2395,7 +2404,7 @@ function fillRefs(B, root) {
     let txt = si.pre ? si.num + ' ' + si.pre : si.num;
     // avoid "12.3 mV mV" when the number format already carries the unit; SI prefix joins the unit
     const u = ref.mode === 'out' && el.parentElement && el.parentElement.querySelector('.u');
-    if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); txt = t; u.textContent = ut; u.hidden = false; }
+    if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); txt = t; u.innerHTML = escSup(ut); u.hidden = false; }
     if (ref.mode !== 'grid' && el.tagName === 'TD' && si.pre) txt = si.num + ' ' + si.pre;
     // a formula error reads as words, not "#DIV/0!" (NA() stays a chart gap)
     const errSc = XL.isErr(v) && v.c !== '#N/A' ? 'warn' : null;
@@ -2411,7 +2420,7 @@ function fillRefs(B, root) {
     const cf = cfStyle(B, c);
     const sc = errSc || (isNoSol(v) ? 'bad' : null) || statusClass(typeof v === 'string' ? v : null, typeof v === 'string' ? cellLabel(B, c) : '');
     if (ref.mode === 'grid') {
-      el.textContent = txt;
+      if (txt.includes('^')) el.innerHTML = escSup(txt); else el.textContent = txt;
       el.style.background = cf && cf.bg ? '#' + cf.bg : (B.meta.styles[c.st].bg ? '#' + B.meta.styles[c.st].bg : '');
       if (typeof v === 'number' && !B.meta.styles[c.st].h) el.style.textAlign = 'right';
       return;
@@ -2420,7 +2429,7 @@ function fillRefs(B, root) {
       el.innerHTML = `<span class="badge" style="${cf.bg ? 'background:#' + cf.bg + ';' : ''}color:${cf.fg ? '#' + cf.fg : (cf.bg && isDark(cf.bg) ? '#fff' : '#1d232b')}">${esc(txt)}</span>`;
     } else if (sc) {
       el.innerHTML = `<span class="badge ${sc}">${esc(txt)}</span>`;
-    } else el.textContent = txt;
+    } else if (String(txt).includes('^')) el.innerHTML = escSup(txt); else el.textContent = txt;
   });
 }
 function refresh() {
@@ -2760,9 +2769,17 @@ async function showDoc(id, n, anchor) {
     iconBtn(IC.toc, T('contents'), () => showToc(d)),
   ]);
   view.innerHTML = `<article class="doc">${d.body}</article>`;
+  docPowers(view.firstElementChild);
   window.scrollTo(0, 0);
   const fab = document.createElement('button'); fab.id = 'fab'; fab.innerHTML = icon(IC.toc); fab.onclick = () => showToc(d); fab.setAttribute('aria-label', T('contents'));
   document.body.appendChild(fab);
+}
+// "ΔT^0.44" in the text of a derivation → real superscript; Excel formulas (code) keep their ^
+function docPowers(root) {
+  if (!window.MathText) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
+  while (w.nextNode()) { const n = w.currentNode; if (n.data.includes('^') && !n.parentElement.closest('code, pre, math, svg')) hits.push(n); }
+  for (const n of hits) { const t = document.createElement('template'); t.innerHTML = MathText.sup(esc(n.data)); n.replaceWith(t.content); }
 }
 function showToc(d) {
   openSheet(`<h4>${esc(T('contents'))}</h4><nav class="toc">${d.toc.map(([l, id, t]) => `<a href="#" data-h="${id}" class="l${l}">${esc(t)}</a>`).join('')}</nav>`, s => {

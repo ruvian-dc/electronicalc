@@ -920,7 +920,7 @@ function renderForm(def, host) {
   const fs = def.f.filter(f => !f.show || f.show(v));
   host.innerHTML = `<div class="sec ins"><div class="cap">${esc(tx(['Entradas', 'Inputs']))}</div>${fs.map(f => fieldHtml(f, v, st)).join('')}</div>
     <div class="sec" id="tres"><div class="cap">${esc(tx(['Resultados', 'Results']))}</div><div id="trows"></div></div>
-    ${def.note ? `<div class="sec"><div class="cap">${esc(tx(['Como é calculado', 'How it is calculated']))}</div><div class="note">${esc(tx(def.note))}</div></div>` : ''}`;
+    ${def.note ? `<div class="sec"><div class="cap">${esc(tx(['Como é calculado', 'How it is calculated']))}</div><div class="note">${(window.MathText ? MathText.sup : String)(esc(tx(def.note)))}</div></div>` : ''}`;
   const recalc = () => {
     const v2 = values(def, st);
     let rows;

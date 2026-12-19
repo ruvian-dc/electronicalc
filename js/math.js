@@ -236,7 +236,11 @@
   }
 
   // plain-prose identifiers still get their subscript: "V_BE" → V<sub>BE</sub>
+  // powers typed with a caret in running text: "ΔT^0.25", "e^(−t/τ)", "z = e^{sT}" → real superscripts (on escaped html)
+  const SUP_T = /\^(?:\{([^{}<>]{1,40})\}|\(((?:[^()<>]|\((?:[^()<>]|\([^()<>]*\))*\)){1,60})\)|(⌊[^⌊⌋<>]{1,30}⌋|[-−]?(?:\d+(?:[.,]\d+)?|[A-Za-zα-ωΑ-Ω][A-Za-z0-9α-ω]{0,9}))(?![A-Za-z0-9(]))/g;
+  function sup(h) { return h.includes('^') ? h.replace(SUP_T, (m, a, b, c) => `<sup>${(a || b || c).replace(/^-/, '−')}</sup>`) : h; }
   function subs(h) {
+    h = sup(h);
     return h.replace(/(^|[^\w&#;])([A-Za-zΑ-Ωα-ωµμ]{1,4})_([A-Za-z0-9Α-Ωα-ω]{1,8}(?:,[A-Za-z0-9]{1,6})?)(?![\w])/g, (m, p, a, b) => `${p}${a}<sub>${b}</sub>`);
   }
 
@@ -256,5 +260,5 @@
     for (const r of rs) { h += subs(plain(s.slice(k, r.a))) + `<math class="eq">${r.html}</math>`; k = r.b; }
     return h + subs(plain(s.slice(k)));
   }
-  G.MathText = { mathify, runs, tokenize };
+  G.MathText = { mathify, runs, tokenize, sup };
 })(window);

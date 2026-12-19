@@ -244,6 +244,8 @@ table.g td input { width: 90px; border: 0; background: transparent; font: inheri
 .doc h2 { font-family: system-ui, sans-serif; font-size: 1.12em; color: var(--acc); margin: 1.4em 0 .4em; border-bottom: 2px solid var(--line); padding-bottom: .2em; scroll-margin-top: 70px; line-height: 1.3; }
 .doc h3, .doc h4 { font-family: system-ui, sans-serif; font-size: 1em; margin: 1.1em 0 .3em; scroll-margin-top: 70px; line-height: 1.3; }
 .doc p { margin: .55em 0; }
+.doc .mx { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.doc img.dimg { display: block; width: 100%; max-width: 560px; height: auto; margin: .9em auto .2em; border-radius: 10px; background: #fff; }
 .doc .eq { overflow-x: auto; overflow-y: hidden; text-align: center; margin: .5em -4px; padding: 6px 4px; font-style: italic; }
 .doc math { font-size: 1.08em; }
 .doc math[display="block"] { display: block math; }

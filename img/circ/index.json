@@ -1,4 +1,30 @@
 {
+ "par": {
+  "pt": [
+   {
+    "src": "img/circ/par_bjt_pt.svg",
+    "w": 760,
+    "h": 470
+   },
+   {
+    "src": "img/circ/par_mos_pt.svg",
+    "w": 760,
+    "h": 470
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/par_bjt_en.svg",
+    "w": 760,
+    "h": 470
+   },
+   {
+    "src": "img/circ/par_mos_en.svg",
+    "w": 760,
+    "h": 470
+   }
+  ]
+ },
  "ldo": {
   "pt": [
    {

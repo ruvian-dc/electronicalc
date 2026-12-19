@@ -2745,6 +2745,17 @@ ${body}
 <div class="reopen"><h2>${esc(T('repReopen'))}</h2><p>${esc(T('repReopenTxt'))}</p><a class="rc" href="${url}">&nbsp;</a></div>
 </body></html>`;
 }
+// an equation inside a sentence that is wider than the page scrolls by itself, not the whole page
+function wideMath() {
+  const art = view.querySelector('.doc'); if (!art) return;
+  const edge = art.getBoundingClientRect().right - 12;
+  art.querySelectorAll('math').forEach(m => {
+    if (m.closest('.eq,.tbl,.mx')) return;   // these already scroll
+    const ks = [...m.querySelectorAll('*')].map(e => e.getBoundingClientRect().right);
+    if (Math.max(m.getBoundingClientRect().right, ...ks) <= edge) return;
+    const w = document.createElement('span'); w.className = 'mx'; m.replaceWith(w); w.appendChild(m);
+  });
+}
 async function showDoc(id, n, anchor) {
   const it = window.CATALOG.items.find(i => i.id === id);
   if (!it) { replaceRoute('#/'); return; }
@@ -2761,7 +2772,7 @@ async function showDoc(id, n, anchor) {
       openSheet(`<h4>${esc(T('font'))}</h4><div style="display:flex;gap:10px;padding:8px 16px 22px;align-items:center">
         <button class="btn" data-d="-1" style="font-size:18px">A−</button><input type="range" min="13" max="26" value="${cur}" style="flex:1" id="fs"><button class="btn" data-d="1" style="font-size:18px">A+</button></div>`, s => {
         const r = s.querySelector('#fs');
-        const set = v => { v = Math.max(13, Math.min(26, v)); r.value = v; LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); };
+        const set = v => { v = Math.max(13, Math.min(26, v)); r.value = v; LS.set('dfs', v); document.documentElement.style.setProperty('--dfs', v + 'px'); wideMath(); };
         r.oninput = () => set(+r.value);
         s.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set(+r.value + +b.dataset.d));
       });
@@ -2769,7 +2780,7 @@ async function showDoc(id, n, anchor) {
     iconBtn(IC.toc, T('contents'), () => showToc(d)),
   ]);
   view.innerHTML = `<article class="doc">${d.body}</article>`;
-  docPowers(view.firstElementChild);
+  docPowers(view.firstElementChild); wideMath();
   window.scrollTo(0, 0);
   const fab = document.createElement('button'); fab.id = 'fab'; fab.innerHTML = icon(IC.toc); fab.onclick = () => showToc(d); fab.setAttribute('aria-label', T('contents'));
   document.body.appendChild(fab);

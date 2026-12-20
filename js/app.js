@@ -626,6 +626,7 @@ function fmtLit(B, nf) {
   const r = m ? supUnit(m[1]) : ''; litCache.set(code, r); return r;
 }
 function splitUnit(B, nf, si, un) {
+  if (si.u) return [si.num, si.u];
   const lit = fmtLit(B, nf);
   // "1/s" can't take a prefix letter ("m1/s"): write the power of ten out
   if (si.pre && /^\d/.test(un || lit)) { const e = +Object.keys(PRE).find(k => PRE[k] === si.pre); return [si.num, '×10' + (e < 0 ? '⁻' : '') + String(Math.abs(e)).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) + ' ' + (un || lit)]; }
@@ -670,6 +671,31 @@ function fmtSI(B, v, nf) {
     if (!Number.isInteger(v)) { let ms = (+v.toPrecision(6)).toString(); if (!/e/.test(ms)) { if (B.lang === 'pt') ms = ms.replace('.', ','); return { num: ms, pre: '' }; } }
   }
   return { num: supUnit(XL.fmtValue(v, code, B.lang)), pre: '' };
+}
+// calculated values in an SI unit read best with the prefix that keeps the number between 1 and 1000:
+// 0.01347 Ω → 13.47 mΩ, 4700 Ω → 4.7 kΩ. A unit that already has a prefix (mA) is re-prefixed from its base.
+const SI_UNIT = /^([fpnuµμmkKMGT]?)(Ω|ohm|V|A|W|VA|F|H|Hz|s|Wb|T|S)$/;
+const PEXP = { f: -15, p: -12, n: -9, u: -6, 'µ': -6, 'μ': -6, m: -3, '': 0, k: 3, K: 3, M: 6, G: 9, T: 12 };
+function engSI(B, v, nf, un) {
+  const si = fmtSI(B, v, nf);
+  if (typeof v !== 'number' || !isFinite(v) || v === 0) return si;
+  const unit = String(un || fmtLit(B, nf) || '').trim(), m = unit.match(SI_UNIT);
+  if (!m) return si;
+  const code = (B.meta.fmts[nf] || '').replace(/"[^"]*"|\[[^\]]*\]/g, '');
+  if (/%/.test(code)) return si;
+  const base = m[2] === 'ohm' ? 'Ω' : m[2], own = PEXP[m[1]], a = Math.abs(v) * Math.pow(10, own);
+  if (si.pre && own === 0) return { ...si, u: si.pre + base };   // a scientific format already chose the prefix
+  if (a >= 1 && a < 1000) return si;   // already in a good range: keep the workbook's own format
+  let e = Math.floor(Math.log10(a) / 3) * 3;
+  if (e < -15 || e > 12) return si;
+  // as many significant digits as the workbook's format showed (3 to 6), trailing zeros dropped
+  const dg = String(si.num).replace(/[eE][+-]?\d+/, '').replace(/\D/g, '').replace(/^0+/, '').length;
+  const sig = Math.max(3, Math.min(6, dg || 3));
+  let ms = +(v * Math.pow(10, own - e)).toPrecision(sig);
+  if (Math.abs(ms) >= 1000 && e < 12) { e += 3; ms = +(v * Math.pow(10, own - e)).toPrecision(sig); }
+  let t = String(ms); if (/e/.test(t)) return si;
+  if (B.lang === 'pt') t = t.replace('.', ',');
+  return { num: t, pre: PRE[e], u: PRE[e] + base, own: own };
 }
 const SUF = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
 function parseInput(s, pct) {
@@ -1291,7 +1317,7 @@ function gotoKey(k) {
   for (let sec; (sec = el.closest('.coll'));) toggleColl(sec, false);
   const row = el.closest('.it') || el; row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); pulseHint(row);
 }
-function keyValText(B, k) { const v = B.v(k.id), si = fmtSI(B, v, k.nf), un = (k.u || '').trim(); return (si.num + ' ' + (si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un))).trim(); }
+function keyValText(B, k) { const v = B.v(k.id), un = (k.u || '').trim(), si = engSI(B, v, k.nf, un); return (si.num + ' ' + (si.u ? si.u : si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un))).trim(); }
 function setKeys(B, list) { LS.set('keys_' + B.key, list); calc.keys = list; renderKeys(B, null); refreshKeys(B); }
 function keyMenu(i) {
   const B = calc.B, k = calc.keys[i]; if (!k) return;
@@ -1320,8 +1346,7 @@ function refreshKeys(B) {
   if (!calc.keys || !calc.keys.length) return;
   $('#keys').querySelectorAll('.kc:not(.add)').forEach(b => {
     const k = calc.keys[+b.dataset.i]; if (!k) return;
-    const v = B.v(k.id), si = fmtSI(B, v, k.nf);
-    const un = (k.u || '').trim();
+    const v = B.v(k.id), un = (k.u || '').trim(), si = engSI(B, v, k.nf, un);
     const kc = { r: k.r, c: k.c };
     const cf = cfStyle(B, kc, Math.floor(k.id / 10000000));
     const err = XL.isErr(v) && v.c !== '#N/A';
@@ -1332,7 +1357,7 @@ function refreshKeys(B) {
     b.querySelector('small').style.color = cf ? 'inherit' : '';
     b.querySelector('small').textContent = fixTxt(B, k.l);
     b.querySelector('.kv').textContent = err ? (v.c === '#DIV/0!' ? T('divZero') : T('undef')) : fixTxt(B, si.num);
-    const ut = err ? '' : si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un);
+    const ut = err ? '' : si.u ? si.u : si.pre ? si.pre + un : (un && si.num.trim().endsWith(un) ? '' : un);
     b.querySelector('.ku').textContent = ut;
   });
 }
@@ -2406,10 +2431,13 @@ function fillRefs(B, root) {
       return;
     }
     const v = B.v(c.id);
-    const si = fmtSI(B, v, c.nf);
+    const u = ref.mode === 'out' && el.parentElement && el.parentElement.querySelector('.u');
+    // the unit a table cell is in: its column header or row label ending in "(Ω)" / "[V]"; only an unprefixed one, as the cell shows the prefix letter alone
+    let tu = '';
+    if (ref.mode === 'out' && el.tagName === 'TD') { const tr = el.closest('tr'), hm = s => (String(s || '').trim().match(/[(\[]\s*([^()\[\]]{1,4}?)\s*[)\]]\s*i?$/) || [])[1]; tu = hm(el.dataset.hu) || (tr && tr.cells[0] !== el ? hm(tr.cells[0].textContent) : '') || ''; const mm = tu.match(SI_UNIT); if (!mm || mm[1]) tu = ''; }
+    const si = ref.mode === 'out' && (u || tu) ? engSI(B, v, c.nf, u ? u.dataset.unit.trim() : tu) : fmtSI(B, v, c.nf);
     let txt = si.pre ? si.num + ' ' + si.pre : si.num;
     // avoid "12.3 mV mV" when the number format already carries the unit; SI prefix joins the unit
-    const u = ref.mode === 'out' && el.parentElement && el.parentElement.querySelector('.u');
     if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); txt = t; u.innerHTML = escSup(ut); u.hidden = false; }
     if (ref.mode !== 'grid' && el.tagName === 'TD' && si.pre) txt = si.num + ' ' + si.pre;
     // a formula error reads as words, not "#DIV/0!" (NA() stays a chart gap)

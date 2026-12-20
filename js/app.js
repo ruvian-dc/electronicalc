@@ -1997,7 +1997,11 @@ function isNumCell(B, c) { const v = B.consts.get(c.id); return typeof v === 'nu
 // (the cell keeps its own unit; only the display and the reading of what is typed change)
 const PFX_OPT = { F: [-3, -6, -9, -12], H: [0, -3, -6, -9], 'Ω': [0, 3, 6] };
 const PFX_EXP = { p: -12, n: -9, u: -6, 'µ': -6, 'μ': -6, m: -3, '': 0, k: 3, K: 3, M: 6 };
-function pfxInfo(B, c, unit) {
+// resistances that are often a few milliohms also offer mΩ: signal-source resistance, RDS(on), ESR, DCR, sense / ballast / path resistors
+const SRC_R = /resist[êe]ncia de sa[íi]da da fonte|source output resistance/i;
+const LOW_R = /R_?\{?DS\}?\s*\(on\)|\bESR\b|\bDCR\b|^R_?\{?sc\}?\b|^R_?\{?s\}? — |^R_?\{?[ES]\}? (adotado|used)/i;
+const LOW_R_ROW = /R_?\{?DS\}?\s*\(on\)|\bESR\b|resist[êe]ncia equivalente em condu[çc][ãa]o|equivalent on-resistance/i;   // table rows in Ω without a unit column
+function pfxInfo(B, c, unit, lab) {
   if (!c || !c.inp || c.dv || !isNumCell(B, c)) return null;
   const code = (B.meta.fmts[c.nf] || '').replace(/\[[^\]]*\]/g, '');
   if (/%/.test(code.replace(/"[^"]*"/g, ''))) return null;
@@ -2005,7 +2009,8 @@ function pfxInfo(B, c, unit) {
   if (!m && !String(unit || '').trim()) { if (/"[^"]*Ω[^"]*"/.test(code)) m = [0, '', 'Ω']; else m = String(fmtLit(B, c.nf)).trim().match(/^([pnuµμm]?)(F|H)$/); }
   if (!m) return null;
   const base = m[2] === 'ohm' ? 'Ω' : m[2], own = PFX_EXP[m[1]];
-  const opts = PFX_OPT[base].slice();
+  const l = lab || '', opts = base === 'Ω' && (LOW_R.test(l) || LOW_R_ROW.test(l)) ? [-3, 0] : PFX_OPT[base].slice();
+  if (base === 'Ω' && SRC_R.test(l)) opts.push(-3);
   if (!opts.includes(own) && !(base === 'F' && own === 0)) opts.push(own);
   opts.sort((a, b) => base === 'Ω' ? a - b : b - a);
   return { base, own, opts };
@@ -2026,8 +2031,8 @@ function pfxText(v, k) {
   let s = String(+(v * k).toPrecision(6));
   return lang === 'pt' ? s.replace('.', ',') : s;
 }
-function pfxButton(B, c, unit) {
-  const ref = calc.refs[calc.refs.length - 1], pf = pfxInfo(B, c, unit);
+function pfxButton(B, c, unit, lab) {
+  const ref = calc.refs[calc.refs.length - 1], pf = pfxInfo(B, c, unit, lab);
   if (!pf) return '';
   ref.pfx = pf;
   return `<button type="button" class="pfx" data-pk="${calc.refs.length - 1}" title="${esc(T('pfxTip'))}"></button>`;
@@ -2052,7 +2057,7 @@ function renderItem(B, sg) {
   let devh = '', pfxh = '';
   if (v.inp) {
     vh = inputHtml(B, v).replace('<', `<span hidden data-cid="${v.id}"></span><`);
-    pfxh = pfxButton(B, v, unit);
+    pfxh = pfxButton(B, v, unit, lab);
     if (lastCalcOut && CHOSEN.test(lab.trim()) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
     lastCalcOut = null;
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
@@ -2082,6 +2087,7 @@ function renderTable(B, t) {
       const sty = st.bg ? `background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}` : '';
       return `<tr class="grp"><td colspan="${cols.length}" style="${sty}">${escSup(textOf(B, sg.texts[0]))}</td></tr>`;
     }
+    const rowLab = sg.label && !isHdr ? String(textOf(B, sg.label)) : '', lowRow = LOW_R_ROW.test(rowLab) && !sg.units.length && !Object.values(cells).some(c => /^\s*(mΩ|mohm)\s*$/i.test(textOf(B, c) || ''));
     let h = '<tr>';
     for (const col of cols) {
       const c = cells[col];
@@ -2092,7 +2098,7 @@ function renderTable(B, t) {
         const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
         h += `<th${sty}>${escSup(textOf(B, c))}</th>`; continue;
       }
-      if (c.inp) { const ih = inputHtml(B, c, 'ti'), pb = pfxButton(B, c, ''); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
+      if (c.inp) { const ih = inputHtml(B, c, 'ti'), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
       if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${escSup(textOf(B, c))}${nt ? `<span class="cmt" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
       if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${escSup(textOf(B, c))}${comment(B, c)}</td>`; continue; }
       const k = cellRef(B, c, 'out');

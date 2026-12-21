@@ -2091,6 +2091,24 @@ function renderItem(B, sg) {
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
+// tables sized by the inputs: a row past the N the user chose (04 One by one) or whose resistors all came out zero
+// (05 Trade-off: no resistor needed for that imbalance on either type) is hidden, here, in its chart and in the report
+const ROW_LIM = { par: [{ s: 4, r0: 13, r1: 24, n: [1, 6, 2] }, { s: 5, r0: 6, r1: 24, nz: [4, 7] }] };
+function rowLim(B, s, r) { return (ROW_LIM[B.id] || []).find(L => L.s === s && r >= L.r0 && r <= L.r1) || null; }
+function rowShown(B, s, r) {
+  const L = rowLim(B, s, r); if (!L) return true;
+  if (L.n) { const n = B.v(XL.cid(L.n[0], L.n[1], L.n[2])); return !(typeof n === 'number' && isFinite(n)) || r - L.r0 + 1 <= Math.max(1, Math.floor(n)); }
+  return L.nz.some(c => { const v = B.v(XL.cid(s, r, c)); return typeof v !== 'number' || v !== 0; });
+}
+// the chart points of hidden rows go too (a series over one of these ranges)
+function limChart(B, spec, d) {
+  const ls = (ROW_LIM[B.id] || []).filter(L => L.s === spec.s); if (!ls.length) return;
+  const R = (spec.groups[0].series[0] || {}).y || '', m = R.match(/B\.R\((\d+),(\d+),\d+,(\d+),\d+\)/); if (!m) return;
+  const s = +m[1], r0 = +m[2]; if (!ls.some(L => L.s === s && r0 === L.r0)) return;
+  const keep = i => rowShown(B, s, r0 + i);
+  for (const sr of d.series) sr.pts = sr.pts.filter(p => keep(p[2]));
+  if (d.cats) { d.cats = d.cats.filter((_, i) => keep(i)); for (const sr of d.series) sr.pts = sr.pts.map((p, j) => d.kind === 'bar' ? [p[0], p[1], j] : p); }
+}
 function renderTable(B, t) {
   const c1 = t.c1, c2 = t.c2;
   const cols = [];
@@ -2113,7 +2131,7 @@ function renderTable(B, t) {
       return `<tr class="grp"><td colspan="${cols.length}" style="${sty}">${escSup(textOf(B, sg.texts[0]))}</td></tr>`;
     }
     const rowLab = sg.label && !isHdr ? String(textOf(B, sg.label)) : '', lowRow = LOW_R_ROW.test(rowLab) && !sg.units.length && !Object.values(cells).some(c => /^\s*(mΩ|mohm)\s*$/i.test(textOf(B, c) || ''));
-    let h = '<tr>';
+    let h = !isHdr && rowLim(B, calc.s, sg.r) ? `<tr data-lr="${sg.r}">` : '<tr>';
     for (const col of cols) {
       const c = cells[col];
       const tag = isHdr || (sg.textOnly) ? 'th' : 'td';
@@ -2406,6 +2424,7 @@ function refreshDev(B) {
 }
 // writes the live values into every registered element under root (the open tab, or a report being built)
 function fillRefs(B, root) {
+  root.querySelectorAll('tr[data-lr]').forEach(tr => { tr.hidden = !rowShown(B, calc.s, +tr.dataset.lr); });
   root.querySelectorAll('[data-k]').forEach(el => {
     const ref = calc.refs[+el.dataset.k]; if (!ref) return;
     const c = ref.c;
@@ -2450,6 +2469,7 @@ function fillRefs(B, root) {
       if (lit && hu && !si.pre && hu.includes(lit) && txt.endsWith(lit)) txt = txt.slice(0, -lit.length).trim();
       // NA() only leaves a gap in a chart series
       if (v && v.c === '#N/A') txt = '—';
+      if (v === 0 && el.closest('tr[data-lr]')) txt = '0';   // "no resistor needed" reads as a plain zero, not 0,0000
     }
     const cf = cfStyle(B, c);
     const sc = errSc || (isNoSol(v) ? 'bad' : null) || statusClass(typeof v === 'string' ? v : null, typeof v === 'string' ? cellLabel(B, c) : '');
@@ -2474,7 +2494,7 @@ function refresh() {
   refreshKeys(B);
   refreshDev(B);
   for (const x of calc.charts) {
-    const d = XChart.chartData(x.spec, B, B.lang);
+    const d = XChart.chartData(x.spec, B, B.lang); limChart(B, x.spec, d);
     d.title = fixTxt(B, d.title);
     for (const sr of d.series) { sr.name = fixTxt(B, sr.name); for (const p of sr.pts) if (typeof p[3] === 'string') p[3] = fixTxt(B, p[3]); }
     for (const a of [d.xaxis, d.yaxis, d.y2axis]) if (a && a.title) a.title = fixTxt(B, a.title);
@@ -2591,7 +2611,7 @@ function chartImg(B, spec) {
   if (dark) root.classList.remove('dark');
   try {
     const ch = new XChart.Chart(host, spec, { height: 300 });
-    const d = XChart.chartData(spec, B, B.lang);
+    const d = XChart.chartData(spec, B, B.lang); limChart(B, spec, d);
     d.title = fixTxt(B, d.title);
     for (const sr of d.series) { sr.name = fixTxt(B, sr.name); for (const p of sr.pts) if (typeof p[3] === 'string') p[3] = fixTxt(B, p[3]); }
     for (const a of [d.xaxis, d.yaxis, d.y2axis]) if (a && a.title) a.title = fixTxt(B, a.title);
@@ -2629,6 +2649,7 @@ function reportSheet(B, s) {
     div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
     div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
     div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
+    div.querySelectorAll('tr[data-lr][hidden]').forEach(tr => tr.remove());
     div.querySelectorAll('tr.x').forEach(tr => { tr.hidden = false; tr.classList.remove('x'); });
     div.querySelectorAll('.cmt, button, tr.addpt, .more, .lch, .dev[hidden], span[hidden]').forEach(e => e.remove());
     div.querySelectorAll('small.clip').forEach(e => e.classList.remove('clip'));

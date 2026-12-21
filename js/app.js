@@ -2091,14 +2091,14 @@ function renderItem(B, sg) {
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
-// tables sized by the inputs: a row past the N the user chose (04 One by one) or whose resistors all came out zero
-// (05 Trade-off: no resistor needed for that imbalance on either type) is hidden, here, in its chart and in the report
+// tables sized by the inputs: a row past the N the user chose (04 One by one) or where a resistor came out zero
+// (05 Trade-off: no resistor needed for that imbalance on one of the types) is hidden, here, in its chart and in the report
 const ROW_LIM = { par: [{ s: 4, r0: 13, r1: 24, n: [1, 6, 2] }, { s: 5, r0: 6, r1: 24, nz: [4, 7] }] };
 function rowLim(B, s, r) { return (ROW_LIM[B.id] || []).find(L => L.s === s && r >= L.r0 && r <= L.r1) || null; }
 function rowShown(B, s, r) {
   const L = rowLim(B, s, r); if (!L) return true;
   if (L.n) { const n = B.v(XL.cid(L.n[0], L.n[1], L.n[2])); return !(typeof n === 'number' && isFinite(n)) || r - L.r0 + 1 <= Math.max(1, Math.floor(n)); }
-  return L.nz.some(c => { const v = B.v(XL.cid(s, r, c)); return typeof v !== 'number' || v !== 0; });
+  return L.nz.every(c => { const v = B.v(XL.cid(s, r, c)); return typeof v !== 'number' || v !== 0; });
 }
 // the chart points of hidden rows go too (a series over one of these ranges)
 function limChart(B, spec, d) {

@@ -1566,7 +1566,7 @@ function renderImages(B) {
       if (!CIRC[mk]) return `<figure class="svgf"${im.s >= 0 ? ` style="max-width:${im.w}px;margin-left:auto;margin-right:auto"` : ''}>${CIRC[m[1]] || ''}</figure>`;
       // amplifiers: switch between the NPN (N-channel) drawing and its mirror with a PNP (P-channel) part and a negative supply,
       // and take the load or the signal source out (they are hidden in place: nothing else in the drawing moves)
-      const pnp = LS.get('pnp', false), fet = /^amp_c[sdg]_/.test(m[1]), pt = B.lang === 'pt';
+      const pnp = LS.get('pnp', false), fet = /^amp_(c[sdg]|csb|cascm|j\w+)_/.test(m[1]), pt = B.lang === 'pt';
       const [ln, lp] = fet ? (pt ? ['Canal N', 'Canal P'] : ['N-channel', 'P-channel']) : ['NPN', 'PNP'];
       const [no, yes] = pt ? ['sem', 'com'] : ['off', 'on'];
       const sw = (key, lab, a, b, on) => `<span class="swg"><span>${lab}</span><button type="button" role="switch" aria-checked="${on}" class="tsw${on ? ' on' : ''}" data-sw="${key}">`
@@ -1618,7 +1618,13 @@ const QPN = {
       ['2N5401', 'TO-92', 150, .6, .625], ['MPSA92', 'TO-92', 300, .5, .625], ['BD140', 'TO-126', 80, 1.5, 12.5, 1], ['TIP32C', 'TO-220', 100, 3, 40, 1],
       ['MJE350', 'TO-126', 300, .5, 20, 1], ['TIP42C', 'TO-220', 100, 6, 65, 1], ['MJ2955', 'TO-3', 60, 15, 115, 1], ['MJL1302A', 'TO-264', 260, 15, 200, 1]],
   N: [['BS250', 'TO-92', 45, .23, .83], ['IRF9510', 'TO-220', 100, 4, 43, 1], ['IRF9540N', 'TO-220', 100, 23, 140, 1],
-      ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]]
+      ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]],
+  // JFETs: [part, package, V_DS max, I_DSS max, P max, heatsink, I_DSS min] (I_DSS spread from the datasheets)
+  J: [['2N5457', 'TO-92', 25, .005, .31, 0, .001], ['2N5458', 'TO-92', 25, .009, .31, 0, .002], ['2N5459', 'TO-92', 25, .016, .31, 0, .004],
+      ['MPF102', 'TO-92', 25, .02, .35, 0, .002], ['BF245C', 'TO-92', 30, .025, .3, 0, .012], ['J309', 'TO-92', 25, .03, .35, 0, .012],
+      ['J310', 'TO-92', 25, .06, .35, 0, .024]],
+  JP: [['2N5460', 'TO-92', 40, .005, .31, 0, .001], ['2N5462', 'TO-92', 40, .016, .31, 0, .004], ['J176', 'TO-92', 30, .025, .35, 0, .002],
+      ['J175', 'TO-92', 30, .06, .35, 0, .007]]
 };
 // minimum DC current gain (hFE) against collector current, [I_C (A), hFE min]: the datasheets' guaranteed minima at their test currents
 // (ON Semiconductor / Fairchild / ST); points marked ~ are read off the typical curves, scaled to the minimum. Between points: linear in log I_C.
@@ -1662,38 +1668,43 @@ function qpnHtml(B, netJson, op, pnp) {
   const qs = net.e.filter(x => x.t === 'Q' || x.t === 'M'), dc = k => op && op.res[k] && op.res[k].dc;
   if (!qs.length || !dc('Vcc') || !qs.every(q => dc(q.k))) return '';
   const pt = B.lang === 'pt', fet = qs[0].t === 'M', vcc = dc('Vcc').v;
+  const jf = !!net.j, idss = jf ? B.v(XL.cid(2, net.j[0], net.j[1])) : NaN, hasI = typeof idss === 'number' && isFinite(idss) && idss > 0;
   const sumV = qs.reduce((a, q) => a + dc(q.k).v, 0), iq = Math.max(...qs.map(q => dc(q.k).i)), pq = Math.max(...qs.map(q => dc(q.k).v * dc(q.k).i));
   const rdc = (vcc - sumV) / iq, isat = rdc > 0 ? vcc / rdc : iq;   // DC load line: cut off at Vcc, saturated at Vcc / (resistance in series)
   if (![vcc, iq, pq, isat].every(v => isFinite(v) && v > 0)) return '';
-  const need = [vcc * 1.25, isat * 1.25, pq * 2];
+  // a JFET never carries more than its I_DSS: the part's I_DSS range must hold the sheet's I_DSS (and the quiescent current, with margin)
+  const need = [vcc * 1.25, jf ? Math.max(iq * 1.25, hasI ? idss : 0) : isat * 1.25, pq * 2];
   // BJT: the part must also reach the sheet's beta at each transistor's own quiescent collector current (hFE falls at low and at high I_C)
   const bref = !fet && qs[0].p && qs[0].p.beta, beta = bref ? B.v(XL.cid(2, bref[0], bref[1])) : NaN, hasB = typeof beta === 'number' && isFinite(beta) && beta > 0;
   const ics = qs.map(q => dc(q.k).i), icq = Math.min(...ics);
   const hmin = p => Math.min(...ics.map(i => hfeAt(p[0], i)));
-  const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2] && (!hasB || hmin(p) >= beta), fit = QPN[fet ? 'M' : 'Q'].filter(ok), fitP = QPN[fet ? 'N' : 'P'].filter(ok);
-  const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
+  const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2] && (!hasB || hmin(p) >= beta) && (!jf || !hasI || !(p[6] > idss));
+  const fit = QPN[jf ? 'J' : fet ? 'M' : 'Q'].filter(ok), fitP = QPN[jf ? 'JP' : fet ? 'N' : 'P'].filter(ok);
+  const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', jf ? 'I<sub>DSS</sub>' : 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
   const fmtN = v => String(Math.round(v));
-  const req = `${nV} ≥ ${ev(need[0], 'V')} · ${nI} ≥ ${ev(need[1], 'A')} · P ≥ ${ev(need[2], 'W')}` + (hasB ? ` · h<sub>FE</sub> ≥ ${fmtN(beta)} ${pt ? 'com' : 'at'} I<sub>C</sub> = ${ev(icq, 'A')}` : '');
+  const req = `${nV} ≥ ${ev(need[0], 'V')} · ${jf && hasI ? `${pt ? 'faixa de' : 'range of'} ${nI} ${pt ? 'que inclua' : 'that includes'} ${ev(idss, 'A')}${need[1] > idss ? (pt ? ' e chegue a ' : ' and reaches ') + ev(need[1], 'A') : ''}` : `${nI} ≥ ${ev(need[1], 'A')}`} · P ≥ ${ev(need[2], 'W')}` + (hasB ? ` · h<sub>FE</sub> ≥ ${fmtN(beta)} ${pt ? 'com' : 'at'} I<sub>C</sub> = ${ev(icq, 'A')}` : '');
   const why = pt
-    ? `Tensão: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cortado) + 25 %. Corrente: a de saturação na reta de carga DC, ${ev(isat, 'A')}, + 25 %. Potência: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} no ponto quiescente, ${ev(pq, 'W')}, × 2 (em classe A é a maior dissipação: o sinal só a reduz).`
+    ? `Tensão: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cortado) + 25 %. ${jf ? `Corrente: um JFET nunca conduz mais que o seu I<sub>DSS</sub> (V<sub>GS</sub> = 0), e o I<sub>DSS</sub> varia muito de uma peça para outra; a faixa do modelo precisa conter o I<sub>DSS</sub> da planilha, ${hasI ? ev(idss, 'A') : '—'}, e o máximo precisa passar a corrente quiescente + 25 %.` : `Corrente: a de saturação na reta de carga DC, ${ev(isat, 'A')}, + 25 %.`} Potência: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} no ponto quiescente, ${ev(pq, 'W')}, × 2 (em classe A é a maior dissipação: o sinal só a reduz).`
     + (hasB ? ` Ganho: o h<sub>FE</sub> mínimo garantido do modelo na corrente de coletor quiescente (${ev(icq, 'A')}) precisa alcançar o β da planilha, ${fmtN(beta)}; o h<sub>FE</sub> cai em correntes muito baixas e nas altas, então um modelo que atinge o β na corrente de teste do datasheet pode não atingir aqui. h<sub>FE</sub> mínimo tirado das tabelas dos datasheets; onde elas não dão valor, das curvas típicas, aproximado.` : '')
-    : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %. Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`
+    : `Voltage: V<sub>${fet ? 'DD' : 'cc'}</sub> (transistor cut off) + 25 %. ${jf ? `Current: a JFET never carries more than its I<sub>DSS</sub> (V<sub>GS</sub> = 0), and I<sub>DSS</sub> varies a lot from part to part; the part's range must include the sheet's I<sub>DSS</sub>, ${hasI ? ev(idss, 'A') : '—'}, and its maximum must exceed the quiescent current + 25 %.` : `Current: the saturation current on the DC load line, ${ev(isat, 'A')}, + 25 %.`} Power: ${fet ? 'V<sub>DS</sub>·I<sub>D</sub>' : 'V<sub>CE</sub>·I<sub>C</sub>'} at the quiescent point, ${ev(pq, 'W')}, × 2 (in class A this is the highest dissipation: the signal only lowers it).`
     + (hasB ? ` Gain: the part’s guaranteed minimum h<sub>FE</sub> at the quiescent collector current (${ev(icq, 'A')}) must reach the sheet’s β = ${fmtN(beta)}; h<sub>FE</sub> drops at very low and at high currents, so a part that meets β at its datasheet test current can fall short here. Minimum h<sub>FE</sub> from the datasheet tables; where they give no figure, from the typical curves, approximate.` : '');
   const pick = (list, kind) => {
     if (!list.length) return `<div class="qpn-pn"><span>${kind}</span></div><div class="qpn-r">${pt ? 'Nenhum transistor comum da lista atende; procure um com' : 'No common transistor on the list fits; look for one with'} ${req}.</div>`;
     const p = list[0], alt = list.slice(1, 3).map(a => a[0]).join(', ');
     return `<div class="qpn-pn"><b>${p[0]}</b><span>${kind} · ${p[1]}</span></div>`
-      + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}${hasB && HFE[p[0]] ? ` · h<sub>FE</sub> ≥ ${fmtN(hmin(p))} ${pt ? 'com' : 'at'} ${ev(icq, 'A')}` : ''}</div>`
+      + `<div class="qpn-r">${pt ? 'Suporta' : 'Rated'}: ${nV} ${ev(p[2], 'V')} · ${nI} ${jf && p[6] ? ev(p[6], 'A') + ' – ' : ''}${ev(p[3], 'A')} · P ${ev(p[4], 'W')}${p[5] ? (pt ? ' (com dissipador)' : ' (with heatsink)') : ''}${hasB && HFE[p[0]] ? ` · h<sub>FE</sub> ≥ ${fmtN(hmin(p))} ${pt ? 'com' : 'at'} ${ev(icq, 'A')}` : ''}</div>`
       + (alt ? `<div class="qpn-r">${pt ? 'Também servem' : 'Also suitable'}: ${alt}</div>` : '');
   };
   // the part for the drawing on screen first; its complement for the mirrored circuit below
-  const kN = fet ? (pt ? 'MOSFET canal N' : 'N-channel MOSFET') : 'NPN', kP = fet ? (pt ? 'MOSFET canal P' : 'P-channel MOSFET') : 'PNP';
+  const dev = jf ? 'JFET' : 'MOSFET', kN = fet ? (pt ? dev + ' canal N' : 'N-channel ' + dev) : 'NPN', kP = fet ? (pt ? dev + ' canal P' : 'P-channel ' + dev) : 'PNP';
   const sN = fet ? (pt ? 'Canal N' : 'N-channel') : 'NPN', sP = fet ? (pt ? 'Canal P' : 'P-channel') : 'PNP';
   const mir = pt ? `para a versão espelhada do circuito, com a fonte ${pnp ? 'positiva' : 'negativa'}` : `for the mirrored version of the circuit, with a ${pnp ? 'positive' : 'negative'} supply`;
   const body = pnp
     ? pick(fitP, kP) + `<div class="qpn-c">${sN} — ${mir}</div>` + pick(fit, kN)
     : pick(fit, kN) + `<div class="qpn-c">${sP} — ${mir}</div>` + pick(fitP, kP);
-  const note = fet
+  const note = jf
+    ? (pt ? 'Confira também se a tensão de estrangulamento V<sub>P</sub> do modelo escolhido bate com a da planilha; meça I<sub>DSS</sub> e V<sub>P</sub> da peça antes de fixar os resistores.' : 'Also check that the chosen part’s pinch-off voltage V<sub>P</sub> matches the sheet’s; measure the part’s I<sub>DSS</sub> and V<sub>P</sub> before fixing the resistors.')
+    : fet
     ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
     : hasB ? '' : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
   return `<div class="qpn-h">${pt ? 'Transistores sugeridos' : 'Suggested transistors'}</div>${body}`
@@ -1734,7 +1745,7 @@ function circOp(B, net) {
   const put = (k, ac, v, i) => { (res[k] || (res[k] = {}))[ac ? 'ac' : 'dc'] = { v, i }; };
   for (const ac of [false, true]) {
     let nb = 0;
-    for (const x of E) x.br = x.t === 'V' || x.t === 'S' || (!ac && x.t === 'Q' && x.dc === 'beta') ? nn + nb++ : -1;
+    for (const x of E) x.br = x.t === 'V' || x.t === 'S' || (!ac && ((x.t === 'Q' && x.dc === 'beta') || (x.t === 'M' && x.dc === 'vgs'))) ? nn + nb++ : -1;
     const N = nn + nb, A = Array.from({ length: N }, () => Array.from({ length: N }, () => [0, 0])), z = Array.from({ length: N }, () => [0, 0]);
     let ok = true;
     const add = (i, j, re, im = 0) => { if (!isFinite(re) || !isFinite(im)) ok = false; else if (i >= 0 && j >= 0) { A[i][j][0] += re; A[i][j][1] += im; } };
@@ -1755,7 +1766,7 @@ function circOp(B, net) {
         else { inj(a, -P.ic); inj(c, P.ic); inj(b, -P.ib); inj(c, P.ib); }
       } else if (x.t === 'M') {        // n = drain, gate, source
         if (ac) { Y(a, c, 1 / P.ro); vccs(a, c, b, c, P.gm); }
-        else { inj(a, -P.id); inj(c, P.id); }
+        else { inj(a, -P.id); inj(c, P.id); if (x.dc === 'vgs') vsrc(b, c, x.br, P.vgs); }   // stacked FET: its source sits V_GS below its gate
       }
     }
     const X = ok && cSolve(A, z); if (!X) continue;

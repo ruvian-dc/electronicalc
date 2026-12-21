@@ -5,6 +5,7 @@ const circ = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0
 // s: stroked paths, f: filled paths
 const GL = {
   bjt: { s: [circ(12, 12, 8.5), 'M1.5 12H8.5M8.5 7.5V16.5M8.5 10L15 6.3V1.5M8.5 14L15 17.7V22.5'], f: ['M15.4 18 11.6 17.9 13.4 14.8Z'] },
+  jfet: { s: ['M1.5 15H9M9 5.5V18.5M9 8H15V1.5M9 16H15V22.5'], f: ['M8.6 15 5.4 13.3V16.7Z'] },
   mos: { s: ['M1.5 15H6.5M6.5 7V17M9 6V9M9 10.5V13.5M9 15V18M9 7.5H15V1.5M9 16.5H15V22.5M9 12H15V16.5'], f: ['M9.6 12 12.6 10.3V13.7Z'] },
   mirror: { s: ['M7 2V16M17 2V16M7 9H17'], f: ['M4 15.5 7 21.5 10 15.5ZM14 15.5 17 21.5 20 15.5Z'] },
   opamp: { s: ['M5 3V21L21 12ZM1.5 8H5M1.5 16H5M21 12H23M7 8H10M7 16H10M8.5 14.5V17.5'], f: [] },
@@ -27,13 +28,13 @@ const GL = {
   par: { s: ['M2 2.5H22M7 2.5V6.5L4 8.5M4 6.5V12.5M4 10.5L7 12.5V14M17 2.5V6.5L14 8.5M14 6.5V12.5M14 10.5L17 12.5V14M1.5 9.5H4M11.5 9.5H14M7 14L8.5 15 5.5 16.5 8.5 18 7 19V21.5M17 14L18.5 15 15.5 16.5 18.5 18 17 19V21.5M2 21.5H22'], f: [] },
   quant: { s: ['M2 21.5H22.5M2 21.5V2', 'M3 17H6V14H9V10H12V7H15V5H18V7H21', 'M3 19C8 18 9 6 14 5.5S19 8 21 9'], f: [] },
 };
-const MAP = { ce: 'bjt', ceb: 'bjt', cb: 'bjt', cc: 'bjt', casc: 'bjt', cs: 'mos', cd: 'mos', cg: 'mos', mirror: 'mirror', lm741: 'opamp', tia: 'tia',
+const MAP = { ce: 'bjt', ceb: 'bjt', cb: 'bjt', cc: 'bjt', casc: 'bjt', cs: 'mos', cd: 'mos', cg: 'mos', csb: 'mos', cascm: 'mos', jcs: 'jfet', jcsb: 'jfet', jcd: 'jfet', jcg: 'jfet', jcasc: 'jfet', mirror: 'mirror', lm741: 'opamp', tia: 'tia',
   noise: 'noise', ldo: 'reg', lm7805: 'reg', smpsopt: 'smps', lchoice: 'lq', ind: 'ind', xfmr: 'xfmr', rod: 'rod', magaudio: 'magaudio', magreg: 'magamp',
   filters: 'filter', discr: 'discr', laplace: 'laplace', heatsink: 'heatsink', pcb: 'pcb', nbr5410: 'nbr', quant: 'quant', par: 'par' };
-const ABBR = { ce: 'CE', ceb: 'CE+', cb: 'CB', cc: 'CC', casc: 'CAS', cs: 'CS', cd: 'CD', cg: 'CG', mirror: 'IM', lm741: '741', tia: 'TIA', noise: 'NF',
+const ABBR = { ce: 'CE', ceb: 'CE+', cb: 'CB', cc: 'CC', casc: 'CAS', cs: 'CS', cd: 'CD', cg: 'CG', csb: 'CS+', cascm: 'CAS', jcs: 'CS', jcsb: 'CS+', jcd: 'CD', jcg: 'CG', jcasc: 'CAS', mirror: 'IM', lm741: '741', tia: 'TIA', noise: 'NF',
   ldo: 'LDO', lm7805: '7805', smpsopt: 'SMPS', lchoice: 'L/Q', ind: 'L', xfmr: 'TR', rod: 'ROD', magaudio: 'MA♪', magreg: 'MA', filters: 'LPF',
   discr: 's→z', laplace: 'H(s)', heatsink: 'Rθ', pcb: 'PCB', nbr5410: 'NBR', quant: 'LSB', par: 'Q∥Q' };
-const CAT_COLORS = { bjt: '#2F5597', mos: '#6A1B9A', ana: '#00796B', pwr: '#C62828', mag: '#E65100', sig: '#1565C0', thm: '#5D4037' };
+const CAT_COLORS = { bjt: '#2F5597', mos: '#6A1B9A', jfet: '#AD1457', ana: '#00796B', pwr: '#C62828', mag: '#E65100', sig: '#1565C0', thm: '#5D4037' };
 
 function glyph(id) { return GL[MAP[id]] || GL.bjt; }
 function svg(id, cls) {

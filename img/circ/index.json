@@ -451,6 +451,118 @@
    }
   ]
  },
+ "csb": {
+  "pt": [
+   {
+    "src": "img/circ/amp_csb_pt.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_csb_en.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ]
+ },
+ "cascm": {
+  "pt": [
+   {
+    "src": "img/circ/amp_cascm_pt.svg",
+    "w": 1010,
+    "h": 802
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_cascm_en.svg",
+    "w": 1010,
+    "h": 802
+   }
+  ]
+ },
+ "jcs": {
+  "pt": [
+   {
+    "src": "img/circ/amp_jcs_pt.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_jcs_en.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ]
+ },
+ "jcsb": {
+  "pt": [
+   {
+    "src": "img/circ/amp_jcsb_pt.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_jcsb_en.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ]
+ },
+ "jcd": {
+  "pt": [
+   {
+    "src": "img/circ/amp_jcd_pt.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_jcd_en.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ]
+ },
+ "jcg": {
+  "pt": [
+   {
+    "src": "img/circ/amp_jcg_pt.svg",
+    "w": 1010,
+    "h": 602
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_jcg_en.svg",
+    "w": 1010,
+    "h": 602
+   }
+  ]
+ },
+ "jcasc": {
+  "pt": [
+   {
+    "src": "img/circ/amp_jcasc_pt.svg",
+    "w": 1010,
+    "h": 802
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_jcasc_en.svg",
+    "w": 1010,
+    "h": 802
+   }
+  ]
+ },
  "_repl": {
   "filters": {
    "pt": [

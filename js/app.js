@@ -2198,7 +2198,8 @@ function renderTable(B, t) {
 // sheet tables: each column takes the width of its widest entry instead of fixed minimums. Input boxes size to the
 // longest value of their column; long texts still wrap, but not below the shorter of their one-line width and a floor
 const fitCv = document.createElement('canvas').getContext('2d');
-const fitW = (el, s) => { fitCv.font = getComputedStyle(el).font; return fitCv.measureText(s).width; };
+// the computed `font` shorthand can come back empty (then the canvas measures in 10px sans): build it from its parts
+const fitW = (el, s) => { const cs = getComputedStyle(el); fitCv.font = cs.font || `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return fitCv.measureText(s).width; };
 function fitInput(el, w) { el.style.width = Math.ceil(Math.max(w, fitW(el, el.value || '00'), 30) + 6) + 'px'; }
 function fitText(tb) {
   if (tb.dataset.fit) return;

@@ -563,6 +563,70 @@
    }
   ]
  },
+ "dce": {
+  "pt": [
+   {
+    "src": "img/circ/amp_dce_pt.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_dce_en.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ]
+ },
+ "dceb": {
+  "pt": [
+   {
+    "src": "img/circ/amp_dceb_pt.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_dceb_en.svg",
+    "w": 1010,
+    "h": 542
+   }
+  ]
+ },
+ "dcc": {
+  "pt": [
+   {
+    "src": "img/circ/amp_dcc_pt.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_dcc_en.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ]
+ },
+ "szk": {
+  "pt": [
+   {
+    "src": "img/circ/amp_szk_pt.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ],
+  "en": [
+   {
+    "src": "img/circ/amp_szk_en.svg",
+    "w": 1010,
+    "h": 532
+   }
+  ]
+ },
  "_repl": {
   "filters": {
    "pt": [

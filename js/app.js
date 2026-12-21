@@ -889,6 +889,7 @@ function unitGuess(lab, isTxt) {
   const l = lab.trim(), ll = l.toLowerCase();
   if (/t[eé]rmic|thermal|°c\/w|k\/w/.test(ll)) return '';
   if (/^(newton passo|passo de newton|newton step|reescalamento|rescal|chute inicial|palpite inicial|initial guess|ic\d? convergid|id convergid|ic\d? converged|id converged|ic\d?0 =)/.test(ll)) return 'A';
+  if (/\/[^/]*\b(corrente|current|tens[aã]o|voltage)\b|\/\s*[iv]_?[a-z]{0,2}\d?$/.test(ll)) return '';   // a ratio of two currents or voltages
   if (/^(tens[aã]o|voltage|queda de tens)/.test(ll)) return 'V';
   if (/^(corrente|current)\b/.test(ll)) return 'A';
   if (/^(resist[eê]ncia|resistance)\b/.test(ll)) return 'Ω';
@@ -1619,6 +1620,11 @@ const QPN = {
       ['MJE350', 'TO-126', 300, .5, 20, 1], ['TIP42C', 'TO-220', 100, 6, 65, 1], ['MJ2955', 'TO-3', 60, 15, 115, 1], ['MJL1302A', 'TO-264', 260, 15, 200, 1]],
   N: [['BS250', 'TO-92', 45, .23, .83], ['IRF9510', 'TO-220', 100, 4, 43, 1], ['IRF9540N', 'TO-220', 100, 23, 140, 1],
       ['IRF9640', 'TO-220', 200, 11, 125, 1], ['FQP3P50', 'TO-220', 500, 2.7, 85, 1]],
+  // integrated Darlingtons (hFE ≥ 750–1000 guaranteed): NPN and PNP
+  QD: [['MPSA14', 'TO-92', 30, .5, .625], ['BC517', 'TO-92', 30, 1, .625], ['BD679', 'TO-126', 80, 4, 40, 1], ['TIP120', 'TO-220', 60, 5, 65, 1],
+       ['TIP122', 'TO-220', 100, 5, 65, 1], ['TIP142', 'TO-247', 100, 10, 125, 1], ['MJ11016', 'TO-3', 120, 30, 200, 1]],
+  PD: [['MPSA64', 'TO-92', 30, .5, .625], ['BC516', 'TO-92', 30, 1, .625], ['BD680', 'TO-126', 80, 4, 40, 1], ['TIP125', 'TO-220', 60, 5, 65, 1],
+       ['TIP127', 'TO-220', 100, 5, 65, 1], ['TIP147', 'TO-247', 100, 10, 125, 1], ['MJ11015', 'TO-3', 120, 30, 200, 1]],
   // JFETs: [part, package, V_DS max, I_DSS max, P max, heatsink, I_DSS min] (I_DSS spread from the datasheets)
   J: [['2N5457', 'TO-92', 25, .005, .31, 0, .001], ['2N5458', 'TO-92', 25, .009, .31, 0, .002], ['2N5459', 'TO-92', 25, .016, .31, 0, .004],
       ['MPF102', 'TO-92', 25, .02, .35, 0, .002], ['BF245C', 'TO-92', 30, .025, .3, 0, .012], ['J309', 'TO-92', 25, .03, .35, 0, .012],
@@ -1675,11 +1681,12 @@ function qpnHtml(B, netJson, op, pnp) {
   // a JFET never carries more than its I_DSS: the part's I_DSS range must hold the sheet's I_DSS (and the quiescent current, with margin)
   const need = [vcc * 1.25, jf ? Math.max(iq * 1.25, hasI ? idss : 0) : isat * 1.25, pq * 2];
   // BJT: the part must also reach the sheet's beta at each transistor's own quiescent collector current (hFE falls at low and at high I_C)
-  const bref = !fet && qs[0].p && qs[0].p.beta, beta = bref ? B.v(XL.cid(2, bref[0], bref[1])) : NaN, hasB = typeof beta === 'number' && isFinite(beta) && beta > 0;
+  const dl = net.d === 'd', sz = net.d === 's';
+  const bref = !fet && !dl && qs[0].p && qs[0].p.beta, beta = bref ? B.v(XL.cid(2, bref[0], bref[1])) : NaN, hasB = typeof beta === 'number' && isFinite(beta) && beta > 0;
   const ics = qs.map(q => dc(q.k).i), icq = Math.min(...ics);
   const hmin = p => Math.min(...ics.map(i => hfeAt(p[0], i)));
   const ok = p => p[2] >= need[0] && p[3] >= need[1] && p[4] >= need[2] && (!hasB || hmin(p) >= beta) && (!jf || !hasI || !(p[6] > idss));
-  const fit = QPN[jf ? 'J' : fet ? 'M' : 'Q'].filter(ok), fitP = QPN[jf ? 'JP' : fet ? 'N' : 'P'].filter(ok);
+  const fit = QPN[jf ? 'J' : fet ? 'M' : dl ? 'QD' : 'Q'].filter(ok), fitP = QPN[jf ? 'JP' : fet ? 'N' : dl ? 'PD' : 'P'].filter(ok);
   const ev = (v, u) => engVal(B, v, u), [nV, nI] = fet ? ['V<sub>DS</sub>', jf ? 'I<sub>DSS</sub>' : 'I<sub>D</sub>'] : ['V<sub>CEO</sub>', 'I<sub>C</sub>'];
   const fmtN = v => String(Math.round(v));
   const req = `${nV} ≥ ${ev(need[0], 'V')} · ${jf && hasI ? `${pt ? 'faixa de' : 'range of'} ${nI} ${pt ? 'que inclua' : 'that includes'} ${ev(idss, 'A')}${need[1] > idss ? (pt ? ' e chegue a ' : ' and reaches ') + ev(need[1], 'A') : ''}` : `${nI} ≥ ${ev(need[1], 'A')}`} · P ≥ ${ev(need[2], 'W')}` + (hasB ? ` · h<sub>FE</sub> ≥ ${fmtN(beta)} ${pt ? 'com' : 'at'} I<sub>C</sub> = ${ev(icq, 'A')}` : '');
@@ -1706,6 +1713,8 @@ function qpnHtml(B, netJson, op, pnp) {
     ? (pt ? 'Confira também se a tensão de estrangulamento V<sub>P</sub> do modelo escolhido bate com a da planilha; meça I<sub>DSS</sub> e V<sub>P</sub> da peça antes de fixar os resistores.' : 'Also check that the chosen part’s pinch-off voltage V<sub>P</sub> matches the sheet’s; measure the part’s I<sub>DSS</sub> and V<sub>P</sub> before fixing the resistors.')
     : fet
     ? (pt ? 'Confira também se a tensão de limiar e o K<sub>n</sub> do modelo escolhido batem com os da planilha.' : 'Also check that the chosen part’s threshold voltage and K<sub>n</sub> match the sheet’s.')
+    : dl ? (pt ? `Darlington integrado (os dois transistores e o R<sub>BE</sub> no mesmo encapsulamento, h<sub>FE</sub> ≥ 750–1000 garantido). O β equivalente da planilha é ${fmtN(B.v(XL.cid(2, qs[0].p.beta[0], qs[0].p.beta[1])))}; para usar o β e o R<sub>BE</sub> da planilha, monte o par com dois transistores discretos (ex.: BC547B dirigindo um BD139, ou BC557B + BD140 na versão espelhada).` : `Integrated Darlington (both transistors and R<sub>BE</sub> in one package, h<sub>FE</sub> ≥ 750–1000 guaranteed). The sheet’s equivalent β is ${fmtN(B.v(XL.cid(2, qs[0].p.beta[0], qs[0].p.beta[1])))}; to use the sheet’s β and R<sub>BE</sub>, build the pair from two discrete transistors (e.g. a BC547B driving a BD139, or BC557B + BD140 in the mirrored version).`)
+    : sz ? (pt ? 'No Sziklai os dois tipos vão juntos: o de cima é o Q<sub>1</sub> (driver, conduz só I/β<sub>2</sub>; um BC547B ou BC557B costuma bastar) e o de baixo é o Q<sub>2</sub>, complementar, que leva quase toda a corrente — é para ele que valem as exigências e o β<sub>2</sub> acima.' : 'In a Sziklai both types go together: the first is Q<sub>1</sub> (driver, carries only I/β<sub>2</sub>; a BC547B or BC557B is usually enough) and the second is Q<sub>2</sub>, the complement, which carries nearly all the current — the requirements and β<sub>2</sub> above apply to it.')
     : hasB ? '' : (pt ? 'Confira também se o β do modelo escolhido bate com o da planilha.' : 'Also check that the chosen part’s β matches the sheet’s.');
   return `<div class="qpn-h">${pt ? 'Transistores sugeridos' : 'Suggested transistors'}</div>${body}`
     + `<div class="qpn-r">${pt ? 'Exigido (com margem)' : 'Required (with margin)'}: ${req}</div><div class="qpn-n">${why} ${note}</div>`;

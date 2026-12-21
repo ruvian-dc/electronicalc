@@ -26,12 +26,13 @@ const GL = {
   pcb: { s: ['M4 6H10L14 10H20M4 18H14M14 18V14'], f: [circ(4, 6, 2.3), circ(20, 10, 2.3), circ(4, 18, 2.3), circ(14, 13, 2.3)] },
   nbr: { s: [], f: ['M13.5 1.5 4.5 13.5H11L9 22.5 19.5 9.5H13Z'] },
   par: { s: ['M2 2.5H22M7 2.5V6.5L4 8.5M4 6.5V12.5M4 10.5L7 12.5V14M17 2.5V6.5L14 8.5M14 6.5V12.5M14 10.5L17 12.5V14M1.5 9.5H4M11.5 9.5H14M7 14L8.5 15 5.5 16.5 8.5 18 7 19V21.5M17 14L18.5 15 15.5 16.5 18.5 18 17 19V21.5M2 21.5H22'], f: [] },
+  isrc: { s: [circ(12, 12, 8), 'M12 1.5V4M12 20V22.5M12 16.5V7.5'], f: ['M8.8 9.5 12 5.5 15.2 9.5Z'] },
   quant: { s: ['M2 21.5H22.5M2 21.5V2', 'M3 17H6V14H9V10H12V7H15V5H18V7H21', 'M3 19C8 18 9 6 14 5.5S19 8 21 9'], f: [] },
 };
-const MAP = { ce: 'bjt', ceb: 'bjt', cb: 'bjt', cc: 'bjt', casc: 'bjt', cs: 'mos', cd: 'mos', cg: 'mos', csb: 'mos', cascm: 'mos', jcs: 'jfet', jcsb: 'jfet', jcd: 'jfet', jcg: 'jfet', jcasc: 'jfet', mirror: 'mirror', lm741: 'opamp', tia: 'tia',
+const MAP = { ce: 'bjt', ceb: 'bjt', cb: 'bjt', cc: 'bjt', casc: 'bjt', cs: 'mos', cd: 'mos', cg: 'mos', csb: 'mos', cascm: 'mos', jcs: 'jfet', jcsb: 'jfet', jcd: 'jfet', jcg: 'jfet', jcasc: 'jfet', dce: 'bjt', dceb: 'bjt', dcc: 'bjt', szk: 'bjt', mirror: 'mirror', isrc: 'isrc', aload: 'mirror', lm741: 'opamp', tia: 'tia',
   noise: 'noise', ldo: 'reg', lm7805: 'reg', smpsopt: 'smps', lchoice: 'lq', ind: 'ind', xfmr: 'xfmr', rod: 'rod', magaudio: 'magaudio', magreg: 'magamp',
   filters: 'filter', discr: 'discr', laplace: 'laplace', heatsink: 'heatsink', pcb: 'pcb', nbr5410: 'nbr', quant: 'quant', par: 'par' };
-const ABBR = { ce: 'CE', ceb: 'CE+', cb: 'CB', cc: 'CC', casc: 'CAS', cs: 'CS', cd: 'CD', cg: 'CG', csb: 'CS+', cascm: 'CAS', jcs: 'CS', jcsb: 'CS+', jcd: 'CD', jcg: 'CG', jcasc: 'CAS', mirror: 'IM', lm741: '741', tia: 'TIA', noise: 'NF',
+const ABBR = { ce: 'CE', ceb: 'CE+', cb: 'CB', cc: 'CC', casc: 'CAS', cs: 'CS', cd: 'CD', cg: 'CG', csb: 'CS+', cascm: 'CAS', jcs: 'CS', jcsb: 'CS+', jcd: 'CD', jcg: 'CG', jcasc: 'CAS', dce: 'CE²', dceb: 'CE²+', dcc: 'CC²', szk: 'SZK', mirror: 'IM', isrc: 'I=', aload: 'AL', lm741: '741', tia: 'TIA', noise: 'NF',
   ldo: 'LDO', lm7805: '7805', smpsopt: 'SMPS', lchoice: 'L/Q', ind: 'L', xfmr: 'TR', rod: 'ROD', magaudio: 'MA♪', magreg: 'MA', filters: 'LPF',
   discr: 's→z', laplace: 'H(s)', heatsink: 'Rθ', pcb: 'PCB', nbr5410: 'NBR', quant: 'LSB', par: 'Q∥Q' };
 const CAT_COLORS = { bjt: '#2F5597', mos: '#6A1B9A', jfet: '#AD1457', ana: '#00796B', pwr: '#C62828', mag: '#E65100', sig: '#1565C0', thm: '#5D4037' };

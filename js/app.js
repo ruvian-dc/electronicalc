@@ -1104,7 +1104,7 @@ function analyze(B, s) {
     const anyText = b.hdr.length || b.rows.some(r => r.label || r.textOnly || r.units.length || r.notes.length);
     b.aux = !anyText && !b.rows.some(r => r.vals.some(v => v.inp));
   }
-  return bl;
+  return varFilter(B, s, bl);
 }
 
 // ------------------------------------------------------------------ calculator view
@@ -1128,14 +1128,14 @@ async function showCalc(id, s, gridMode) {
   if (!books[id + '_' + lang]) view.innerHTML = `<div class="loading"><div class="spin"></div>${esc(T('loading'))}</div>`;
   let B;
   try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x]) => x.state === 'visible');
+  const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x, i]) => x.state === 'visible' && tabShown(B, i));
   { // the circuit tab goes right before the first tab with inputs
     const k = visible.findIndex(([x]) => x.virt);
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
   }
-  if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible') {
+  if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible' || !tabShown(B, s)) {
     s = LS.get('sheet_' + id, null);
-    if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible') {
+    if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible' || !tabShown(B, s)) {
       const firstIn = visible.find(([x]) => x.cells.some(c => c[5] === 1));
       s = firstIn ? firstIn[1] : visible[0][1];
     }
@@ -1250,7 +1250,7 @@ function autoKeysWide(B, blocks, sIdx) {
   if (B._wide) return B._wide;
   let all = [];
   B.meta.sheets.forEach((sh, s) => {
-    if (sh.state !== 'visible') return;
+    if (sh.state !== 'visible' || !tabShown(B, s)) return;
     const bonus = /leia|read ?me|painel|panel|resumo|summary|dashboard|mini.?datasheet|memorial|valida/i.test(sh.name) ? 1.5 : 0;
     const bl = s === sIdx ? blocks : analyze(B, s);
     for (const c of autoCands(B, bl, s)) { c.sc += bonus + (s === sIdx ? 0.5 : 0); c.i += s * 100000; all.push(c); }
@@ -1496,7 +1496,9 @@ function renderDoc(B, s) {
   const put = (kind, html) => { if (cardKind !== kind) { flush(); card = []; cardKind = kind; } card.push(html); };
   const isHeadSt = st => st.b || (st.bg && st.bg !== 'FFFFFF' && isDark(st.bg)) || (st.sz && st.sz >= 13);
   let paras = 0, pairs = 0;
+  const V = VARIANT[B.id];
   for (const row of M.rows) {
+    if (V && row.length && !inRanges(B, V.rows[s], row[0].r)) continue;   // the other transistor type's line
     const cells = row.map(c => ({ c, t: String(val(c) ?? '').trim(), st: styles[c.st] || {} })).filter(x => x.t);
     if (!cells.length) continue;
     const num = cells.find(x => { const v = x.c.f ? B.v(x.c.id) : B.consts.get(x.c.id); return typeof v === 'number'; });
@@ -2078,6 +2080,7 @@ function renderItem(B, sg) {
   const isText = v && (v.inp ? !isNumCell(B, v) || v.dv : typeof (v.f ? B.v(v.id) : B.consts.get(v.id)) === 'string');
   const longText = v && !v.inp && isText && String(v.f ? B.v(v.id) : B.consts.get(v.id)).length > 28;
   let cls = 'it' + (isRes ? ' res' : '') + (!sg.label ? ' solo' : '') + ((longText || (v && v.inp && isText && !v.dv && lab.length > 24)) ? ' wide' : '');
+  if (v.inp && isVarSel(B, v)) return varSwitch(B, v, lab);
   let vh;
   let devh = '', pfxh = '';
   if (v.inp) {
@@ -2091,6 +2094,29 @@ function renderItem(B, sg) {
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
+// calculators with a type choice (BJT or MOSFET): only the chosen type's tabs, fields, table columns and chart series show.
+// sel: the choice cell [sheet, row, col]; A: its value for variant A (anything else is B); rows/cols per sheet: [from, to, variant]
+const VARIANT = { par: { sel: [1, 5, 2], A: 'BJT', tabs: { 2: 'A', 3: 'B' },
+  rows: { 0: [[8, 8, 'A'], [9, 9, 'B']], 1: [[15, 19, 'A'], [20, 27, 'B'], [29, 29, 'A'], [30, 30, 'B']], 6: [[10, 10, 'B']] },
+  cols: { 4: [[2, 2, 'A'], [3, 3, 'B']], 5: [[4, 6, 'A'], [7, 9, 'B']] }, ser: { 5: ['A', 'B'] } } };
+function varOf(B) { const V = VARIANT[B.id]; return V ? (B.consts.get(XL.cid(V.sel[0], V.sel[1], V.sel[2])) === V.A ? 'A' : 'B') : null; }
+const isVarSel = (B, c) => { const V = VARIANT[B.id]; return !!V && c.id === XL.cid(V.sel[0], V.sel[1], V.sel[2]); };
+function tabShown(B, s) { const V = VARIANT[B.id]; return !V || !V.tabs[s] || V.tabs[s] === varOf(B); }
+const inRanges = (B, list, x) => { const w = (list || []).find(([a, b]) => x >= a && x <= b); return !w || w[2] === varOf(B); };
+function colShown(B, s, c) { const V = VARIANT[B.id]; return !V || inRanges(B, V.cols[s], c); }
+// the sheet's blocks without the other type's rows; its tables learn which columns to leave out
+function varFilter(B, s, bl) {
+  const V = VARIANT[B.id]; if (!V) return bl;
+  const out = bl.filter(b => b.type === 'chart' || b.type === 'table' || inRanges(B, V.rows[s], b.seg ? b.seg.r : b.r));
+  if (V.cols[s]) for (const b of out) if (b.type === 'table') { b.hideCols = new Set(); for (let c = b.c1; c <= b.c2; c++) if (!colShown(B, s, c)) b.hideCols.add(c); }
+  return out;
+}
+// the type choice as a large two-button switch on top of its tab
+function varSwitch(B, v, lab) {
+  const V = VARIANT[B.id], cur = B.consts.get(v.id), opts = v.dv && v.dv.list ? v.dv.list : [V.A, cur];
+  return `<div class="it vsel"><div class="lb">${mathLab(lab)}</div><div class="seg vs" data-cur="${esc(cur)}">${opts.map(o => `<button data-vs="${esc(o)}" data-cid="${v.id}" class="${o === cur ? 'on' : ''}">${esc(o)}</button>`).join('')}</div></div>`;
+}
+
 // tables sized by the inputs: a row past the N the user chose (04 One by one) or where a resistor came out zero
 // (05 Trade-off: no resistor needed for that imbalance on one of the types) is hidden, here, in its chart and in the report
 const ROW_LIM = { par: [{ s: 4, r0: 13, r1: 24, n: [1, 6, 2] }, { s: 5, r0: 6, r1: 24, nz: [4, 7] }] };
@@ -2098,10 +2124,12 @@ function rowLim(B, s, r) { return (ROW_LIM[B.id] || []).find(L => L.s === s && r
 function rowShown(B, s, r) {
   const L = rowLim(B, s, r); if (!L) return true;
   if (L.n) { const n = B.v(XL.cid(L.n[0], L.n[1], L.n[2])); return !(typeof n === 'number' && isFinite(n)) || r - L.r0 + 1 <= Math.max(1, Math.floor(n)); }
-  return L.nz.every(c => { const v = B.v(XL.cid(s, r, c)); return typeof v !== 'number' || v !== 0; });
+  return L.nz.filter(c => colShown(B, s, c)).every(c => { const v = B.v(XL.cid(s, r, c)); return typeof v !== 'number' || v !== 0; });
 }
 // the chart points of hidden rows go too (a series over one of these ranges)
 function limChart(B, spec, d) {
+  const V = VARIANT[B.id], vs = V && V.ser[spec.s];
+  if (vs) { const k = varOf(B); d.series = d.series.filter((_, i) => !vs[i] || vs[i] === k); }
   const ls = (ROW_LIM[B.id] || []).filter(L => L.s === spec.s); if (!ls.length) return;
   const R = (spec.groups[0].series[0] || {}).y || '', m = R.match(/B\.R\((\d+),(\d+),\d+,(\d+),\d+\)/); if (!m) return;
   const s = +m[1], r0 = +m[2]; if (!ls.some(L => L.s === s && r0 === L.r0)) return;
@@ -2118,7 +2146,7 @@ function renderTable(B, t) {
   const noteCols = new Set();
   for (const sg of t.rows) for (const n of sg.notes) noteCols.add(n.c);
   for (const sg of t.rows) for (const v of [...sg.vals, ...(sg.label ? [sg.label] : [])]) noteCols.delete(v.c);
-  for (let c = c1; c <= c2; c++) if (used.has(c) && !noteCols.has(c)) cols.push(c);
+  for (let c = c1; c <= c2; c++) if (used.has(c) && !noteCols.has(c) && !(t.hideCols && t.hideCols.has(c))) cols.push(c);
   const rowNote = sg => sg.notes.filter(n => noteCols.has(n.c)).map(n => textOf(B, n)).join(' ');
   const colHdr = {};
   for (const h of t.hdr) for (const c of [h.label, ...h.vals, ...h.units, ...h.notes, ...h.texts]) if (c) colHdr[c.c] = (colHdr[c.c] || '') + ' ' + textOf(B, c);
@@ -2239,6 +2267,13 @@ function bindInputs(root) {
     const ref = calc.refs[+b.dataset.pk], B = calc.B, o = ref.pfx.opts;
     const sv = LS.get('pfx_' + B.key, {}); sv[ref.c.id] = o[(o.indexOf(pfxCur(B, ref)) + 1) % o.length]; LS.set('pfx_' + B.key, sv);
     refresh();
+  });
+  root.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => {
+    if (b.classList.contains('on')) return;
+    const B = calc.B, y = window.scrollY;
+    setVal({ id: +b.dataset.cid }, b.dataset.vs);
+    B._wide = null;   // the highlights came from the other type's tab
+    showCalc(calc.id, calc.s, calc.grid).then(() => window.scrollTo(0, y));
   });
   root.querySelectorAll('input[data-k], select[data-k]').forEach(el => {
     const ref = calc.refs[+el.dataset.k];
@@ -2649,6 +2684,7 @@ function reportSheet(B, s) {
     div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
     div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
     div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
+    div.querySelectorAll('.seg.vs').forEach(e => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = e.dataset.cur; e.replaceWith(b); });
     div.querySelectorAll('tr[data-lr][hidden]').forEach(tr => tr.remove());
     div.querySelectorAll('tr.x').forEach(tr => { tr.hidden = false; tr.classList.remove('x'); });
     div.querySelectorAll('.cmt, button, tr.addpt, .more, .lch, .dev[hidden], span[hidden]').forEach(e => e.remove());
@@ -2769,7 +2805,7 @@ math{font-size:1em}`;
 function reportHtml(B, name, notes) {
   const it = itemOf(B.id);
   const now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'long', timeStyle: 'short' });
-  const sheets = calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible');
+  const sheets = calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible' && tabShown(B, i));
   // what needs attention, on every tab
   const st = [];
   for (const s of sheets) {

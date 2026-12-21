@@ -615,3 +615,10 @@ button.cat.tg.shut svg { transform: rotate(-90deg); }
 .qvnote { font-size: 12.5px; opacity: .75; margin: 0 4px; }
 .qvctl .seg { margin: 0; flex: 1 1 200px; }
 .iclist .icr { content-visibility: auto; contain-intrinsic-size: auto 54px; }   /* long MCU lists are shown whole: skip drawing rows off screen */
+/* type choice (BJT / MOSFET): a big switch that leads its tab */
+.it.vsel { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; background: var(--chip); border-top: 0; }
+.it.vsel .lb { font-size: 15px; font-weight: 700; color: var(--acc); }
+.seg.vs { margin: 0; background: var(--card); }
+.seg.vs button { padding: 11px 4px; font-size: 16px; }
+.seg.vs button.on { background: var(--acc); color: #fff; }
+:root.dark .seg.vs button.on { color: #0f141b; }

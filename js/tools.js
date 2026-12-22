@@ -37,21 +37,8 @@ function engp(v, u, sig) {
   return [dec(String(m)), PRE[e] + u];
 }
 const eng = (v, u, sig) => engp(v, u, sig).join(' ').trim();
-// "4k7", "4,7k", "100n", "1e-3", "4R7", "2M2", "10 µF"
-function parseNum(s) {
-  if (typeof s === 'number') return s;
-  s = String(s || '').trim().replace(/\s+/g, '');
-  if (!s) return NaN;
-  let m = s.match(/^([+-]?\d+)([RrpnuµμmkKMG])(\d+)([a-zA-ZΩ]*)$/);
-  if (m) { const e = /[Rr]/.test(m[2]) ? 0 : SUF[m[2]]; return parseFloat(m[1] + '.' + m[3]) * Math.pow(10, e); }
-  s = s.replace(',', '.');
-  m = s.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([fpnuµμmkKMGT]?)(Ω|ohms?|F|H|V|A|W|Hz|s|%)?$/i);
-  if (!m) return NaN;
-  let pre = m[2];
-  if (pre && !(pre in SUF)) pre = pre.toLowerCase() === 'k' ? 'k' : pre;
-  return parseFloat(m[1]) * (pre ? Math.pow(10, SUF[pre]) : 1);
-}
-const hasSuffix = s => /\d\s*[fpnuµμmkKMGT](\s*(Ω|F|H|V|A|W|Hz|s))?\s*$/i.test(String(s).trim()) || /^[+-]?\d+[RrpnuµμmkKMG]\d+/.test(String(s).trim());
+// "4k7", "4,7k", "100n", "4R7", "10 µF" → the value in base units (NaN when it is not a number)
+function parseNum(s, unit) { if (typeof s === 'number') return s; const p = NUM.parse(s, { unit }); return p.v === undefined ? NaN : p.v; }
 
 // ------------------------------------------------------------------ E series
 const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
@@ -319,7 +306,7 @@ T({ id: 't_serpar', cat: 'tbas', gl: 't_ser', ab: 'R∥R', pt: 'Série e paralel
     fS('ser', ['Série comercial', 'Commercial series'], SER_OPT, 'E24', { show: v => v.t === 'R' && v.tgt > 0 })],
   calc(v) {
     const u = { R: 'Ω', C: 'F', L: 'H' }[v.t];
-    const xs = String(v.list || '').split(/[\s;+]+/).filter(Boolean).map(parseNum);
+    const xs = String(v.list || '').split(/[\s;+]+/).filter(Boolean).map(x => parseNum(x, u));
     if (!xs.length) return [];
     if (xs.some(x => !(x > 0))) return [W('Há um valor inválido na lista.', 'There is an invalid value in the list.')];
     const sum = xs.reduce((a, b) => a + b, 0), rec = par(...xs);
@@ -938,15 +925,21 @@ function renderForm(def, host) {
       const s = el.value.trim();
       if (f.txt) { st[f.k].v = s; save(); recalc(); return; }
       if (!s) { st[f.k].v = f.opt ? null : ''; el.classList.remove('bad'); save(); recalc(); if (final && f.show) rerenderIfDeps(); return; }
-      const n = parseNum(s);
-      if (!isFinite(n)) { el.classList.add('bad'); return; }
+      const p = read(s);
+      if (p.err) { el.classList.add('bad'); if (final) { NUM.notice(p.err); el.classList.remove('bad'); el.value = showVal(f, st); } return; }
       el.classList.remove('bad');
       const e = chipE(f, st);
-      st[f.k].v = hasSuffix(s) || e == null ? n : n * Math.pow(10, e);
-      if (f.int) st[f.k].v = Math.round(st[f.k].v);
-      save(); recalc();
-      if (final) { el.value = showVal(f, st); rerenderIfDeps(); }
+      const put = x => { st[f.k].v = p.abs || p.cell || e == null ? x : +(x * Math.pow(10, e)).toPrecision(15); if (f.int) st[f.k].v = Math.round(st[f.k].v); };
+      put(p.v); save(); recalc();
+      if (final) {
+        el.value = showVal(f, st); rerenderIfDeps();
+        if (p.alt !== undefined) { const a = say(p, p.v), b = say(p, p.alt); NUM.notice(NUM.t.read(s, a), NUM.t.use(b), () => { if (!host.isConnected) return; put(p.alt); save(); renderForm(def, host); }); }
+      }
     };
+    // the number as typed; with a suffix or a unit, already in the field's own unit
+    const read = x => { const p = NUM.parse(x, { unit: f.u }); if (p.abs) { const k = Math.pow(10, -NUM.siOf(f.u).exp); p.v = +(p.v * k).toPrecision(15); if (p.alt !== undefined) p.alt = +(p.alt * k).toPrecision(15); } return p; };
+    const say = (p, x) => { const e = chipE(f, st); const k = p.abs || p.cell || e == null ? 1 : Math.pow(10, e); return NUM.nice(x * k, f.u, p.alt !== undefined ? Math.min(Math.abs(p.v), Math.abs(p.alt)) * k : 0); };
+    if (!f.txt) el.numPreview = x => { const p = read(x); return p.empty ? null : p.err ? { t: p.err, bad: 1 } : { t: '= ' + say(p, p.v) + (p.alt !== undefined ? NUM.t.or + say(p, p.alt) : '') }; };
     el.oninput = () => commit(false);
     el.onchange = () => commit(true);
     el.onkeydown = ev => { if (ev.key === 'Enter') el.blur(); };
@@ -1016,7 +1009,7 @@ function renderColor(def, host, ind) {
     host.querySelectorAll('.swc').forEach(b => b.onclick = () => { st.b[+b.dataset.i] = b.dataset.c; save(); draw(); });
     if (st.mode === 'enc') {
       const cv = host.querySelector('#cv'), ct = host.querySelector('#ct');
-      const upd = () => { const n = parseNum(cv.value); if (isFinite(n) && n > 0) { st.v = hasSuffix(cv.value) ? n : n * (ind ? 1e-6 : 1); cv.classList.remove('bad'); } else cv.classList.add('bad'); st.tol = ct.value; save(); host.querySelector('#cres').innerHTML = encodeHtml(st.v, st.tol, ind); bindCopy(host); };
+      const upd = () => { const p = NUM.parse(cv.value, { unit: ind ? 'µH' : 'Ω' }), n = p.v; if (n > 0) { st.v = p.abs ? n : n * (ind ? 1e-6 : 1); cv.classList.remove('bad'); } else cv.classList.add('bad'); st.tol = ct.value; save(); host.querySelector('#cres').innerHTML = encodeHtml(st.v, st.tol, ind); bindCopy(host); };
       cv.oninput = upd; ct.onchange = upd; upd();
     }
     bindCopy(host);

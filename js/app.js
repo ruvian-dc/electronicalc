@@ -6,15 +6,18 @@ const XL = window.XL, F = XL.F;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k)) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } if (KEEP.has(k) || k.startsWith('proj_')) try { window.AndroidApp.kvSet(k, JSON.stringify(v)); } catch (e) { } },
 };
 // preferences also kept by the Android app itself; restored if the WebView storage lost them
-const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist', 'pnp', 'norl', 'nosrc']);
+const KEEP = new Set(['theme', 'pal', 'tint', 'dfs', 'lang', 'grpClosed', 'catClosed', 'favShut', 'fav', 'qHist', 'pnp', 'norl', 'nosrc', 'projIds']);
 try { if (window.AndroidApp && AndroidApp.kvGet) for (const k of KEEP) if (localStorage.getItem(k) === null) { const v = AndroidApp.kvGet(k); if (v) localStorage.setItem(k, v); } } catch (e) { }
+// the named projects too (one entry per calculator, listed in projIds)
+try { if (window.AndroidApp && AndroidApp.kvGet) for (const id of LS.get('projIds', [])) if (localStorage.getItem('proj_' + id) === null) { const v = AndroidApp.kvGet('proj_' + id); if (v) localStorage.setItem('proj_' + id, v); } } catch (e) { }
 
 // ------------------------------------------------------------------ i18n
 const STR = {
   pt: {
+    saveFail: 'Não deu para guardar este valor: a memória do app está cheia.', expl: 'Explicação', guide: 'Qual calculadora usar?', guideSub: 'Responda e chegue na calculadora certa',
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
     lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema', tint: 'Onde aplicar a cor', tintAcc: 'Só destaques', tintAll: 'App inteiro',
@@ -40,6 +43,7 @@ const STR = {
     series: 'Série dos valores comerciais', seriesSet: s => `Série ${s} aplicada`, step: 'Passo', tip: 'Dica',
   },
   en: {
+    saveFail: 'This value could not be saved: the app storage is full.', expl: 'Explanation', guide: 'Which calculator should I use?', guideSub: 'Answer and get to the right calculator',
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
     lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour', tint: 'Where to apply the colour', tintAcc: 'Accents only', tintAll: 'Whole app',
@@ -71,6 +75,7 @@ const SHEET_CATS = Object.keys(window.CATALOG.cats);
 if (TL) { Object.assign(window.CATALOG.cats, TL.CATS); window.CATALOG.items.push(...TL.ITEMS); ICONS.extend(TL); }
 let lang = LS.get('lang', (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en');
 const T = k => STR[lang][k];
+NUM.setLang(lang);
 
 // ------------------------------------------------------------------ theme
 const PALS = ['blue', 'indigo', 'cyan', 'teal', 'green', 'olive', 'amber', 'orange', 'brown', 'red', 'pink', 'magenta', 'purple', 'gray'];
@@ -154,10 +159,10 @@ async function getBook(id, L) {
     if (h) sh.hr = [...new Set([...sh.hr, ...Array.from({ length: sh.nr - h[0] + 2 }, (_, i) => h[0] - 1 + i)])];
   }
   // restore saved inputs
-  const extra = LS.get('rows_' + key, {});
-  for (const t of B.growTables()) if (extra[t.s + ':' + t.L]) B.setRows(t, extra[t.s + ':' + t.L]);
-  const saved = LS.get('in_' + key, {});
-  for (const k in saved) if (B.base.has(+k) && !((saved[k] === null || saved[k] === '') && B.base.get(+k) != null)) B.set(+k, saved[k]);
+  STO.migrate(id, L);
+  for (const t of B.growTables()) { const n = STO.rowsOf(B, t); if (n) B.setRows(t, n); }
+  const saved = STO.vals(key);
+  for (const n in saved) { const c = STO.cellOf(id, n), v = saved[n]; if (c !== null && B.base.has(c) && !((v === null || v === '') && B.base.get(c) != null)) B.set(c, v); }
   applySeries(B);
   B.calc();
   books[key] = B;
@@ -221,13 +226,15 @@ const IC = {
   chev: 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z',
   bulb: 'M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm2.9 11.1-.9.6V16h-4v-2.3l-.9-.6a5 5 0 1 1 5.8 0z',
   doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm2 18H6V4h7v5h5zM8 12h8v2H8zm0 4h8v2H8z',
+  save: 'M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10z',
+  guide: 'M9 21h6v-1H9zm3-19a7 7 0 0 0-7 7h2a5 5 0 1 1 6.5 4.8L11 14.7V18h2v-2.1a7 7 0 0 0-1-13.9z',
   folder: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z',
   copy: 'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z',
 };
 function iconBtn(path, label, fn, cls) { const b = document.createElement('button'); b.className = 'ic' + (cls ? ' ' + cls : ''); b.innerHTML = icon(path); b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 1900); }
+function toast(msg) { const t = $('#toast'); clearTimeout(NUM.notice.h); t.classList.remove('long'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 1900); }
 function openSheet(html, bind) {
-  const s = $('#sheet'), bg = $('#sheet-bg');
+  const s = $('#sheet'), bg = $('#sheet-bg'); { const t = $('#toast'); if (t.classList.contains('long')) t.hidden = true; }
   if (openSheet.open) { s.innerHTML = html; if (bind) bind(s); return; }
   s.innerHTML = '<div class="grab"></div>' + html; s.hidden = false; bg.hidden = false;
   requestAnimationFrame(() => { s.classList.add('up'); bg.classList.add('up'); });
@@ -359,9 +366,10 @@ function route() {
   document.body.classList.toggle('hasnav', isTop);
   lastTop = isTop ? (TOP[raw] || 0) : null;
   let p;
-  if (h[0] === 'imp' && h[1]) { const to = importCode(h[1]); history.replaceState({ d: depth() }, '', to || '#/'); return route(); }
+  if (h[0] === 'imp' && h[1]) { history.replaceState({ d: depth() }, '', '#/'); importCode(h[1]).then(to => { if (to) history.replaceState({ d: depth() }, '', to); route(); }); return; }
   if (h[0] === 'c' && h[1]) p = showCalc(h[1], h[2] !== undefined && h[2] !== '' ? +h[2] : null, h[3] === 'g');
   else if (h[0] === 'd' && h[1]) p = showDoc(h[1], +(h[2] || 0), h[3]);
+  else if (h[0] === 'guia') p = GUIDE.render(view, h.slice(1), { lang, T, esc, icon, IC, setBar, itemOf, rowCard, bindTiles, go, catName });
   else if (raw === 'fav') p = showFav();
   else if (raw === 'rec') p = showRec();
   else if (raw === 'set') p = showSet();
@@ -488,6 +496,7 @@ function showHome() {
       const sn = last.s != null && B && B.meta.sheets[last.s] ? B.meta.sheets[last.s].name : '';
       html += `<button class="cont" data-id="${it.id}"><span class="ti" style="background:${ICONS.CAT_COLORS[it.cat]}">${ICONS.svg(it.id)}</span><span class="tx"><small>${esc(T('continue'))}</small><b>${esc(it[lang])}</b><span>${esc(sn || catName(it.cat))} · ${esc(ago(last.ts))}</span></span><span class="go">›</span></button>`;
     }
+    html += `<button class="gcard" id="goguide">${icon(IC.guide)}<span><b>${esc(T('guide'))}</b><small>${esc(T('guideSub'))}</small></span><i>›</i></button>`;
     const favs = STORE.fav().map(itemOf).filter(Boolean);
     const fshut = LS.get('favShut', false);
     if (favs.length) html += `<button class="cat tg fav${fshut ? ' shut' : ''}" data-f="1"><span>${esc(T('favs'))}</span><small>${favs.length}</small>${chev}</button><div class="strip"${fshut ? ' hidden' : ''}>${favs.map(tile).join('')}</div>`;
@@ -515,6 +524,7 @@ function showHome() {
     html += `<div class="empty">${esc(T('nothing'))}</div>` + (dm.length ? `<div class="sgh c"><span>${esc(T('sgMaybe'))}</span></div><div class="chips c">${dm.map(w => `<button class="chip" data-q="${esc(w)}">${esc(w)}</button>`).join('')}</div>` : '');
   }
   view.innerHTML = html;
+  { const g = $('#goguide'); if (g) g.onclick = () => go('#/guia'); }
   // open/closed state of the groups, the categories and the favourites, kept across launches
   view.querySelectorAll('.grph').forEach(b => b.onclick = () => {
     const sec = b.parentElement, k = sec.dataset.g, c = new Set(LS.get('grpClosed', []));
@@ -587,7 +597,7 @@ function showSet() {
     <div class="sec set"><div class="srow">${icon(IC.info)}<span>${esc(T('about'))}</span><b>v${esc(APPVER)}</b></div><div class="note">${esc(T('aboutTxt'))}</div></div>`;
   view.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
     const n = b.parentElement.dataset.n, v = b.dataset.v;
-    if (n === 'lang') { lang = v; LS.set('lang', lang); document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'; navLabels(); syncShortcuts(); }
+    if (n === 'lang') { lang = v; LS.set('lang', lang); NUM.setLang(lang); document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'; navLabels(); syncShortcuts(); }
     else { LS.set('theme', v); applyTheme(); }
     showSet();
   });
@@ -598,7 +608,7 @@ function showSet() {
   r.oninput = () => setFs(+r.value);
   $('#clr').onclick = () => {
     if (!confirm(T('resetAllQ'))) return;
-    for (const k of Object.keys(localStorage)) if (/^(in_|tl_)/.test(k)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (/^(in_|rows_|f_|fr_|tl_|pcur_)/.test(k)) localStorage.removeItem(k);
     for (const k in books) delete books[k];
     toast(T('restored'));
   };
@@ -697,24 +707,19 @@ function engSI(B, v, nf, un) {
   if (B.lang === 'pt') t = t.replace('.', ',');
   return { num: t, pre: PRE[e], u: PRE[e] + base, own: own };
 }
-const SUF = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
-function parseInput(s, pct) {
-  s = String(s).trim().replace(/\s+/g, '');
-  if (s === '') return null;
-  let t = s;
-  if (lang === 'pt' || /,/.test(t)) {
-    if (/,/.test(t) && /\./.test(t)) t = t.replace(/\./g, '').replace(',', '.');
-    else t = t.replace(',', '.');
-  }
-  let mult = 1, isPct = false;
-  if (/%$/.test(t)) { isPct = true; t = t.slice(0, -1); }
-  const m = t.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([pnuµμmkKMGT]?)$/);
-  if (!m) return undefined;
-  mult = m[2] ? SUF[m[2]] : 1;
-  let v = parseFloat(m[1]) * mult;
-  if (pct || isPct) v = v / 100;
-  return +v.toPrecision(15);
+// what was typed in an input → { v: the cell's value, alt: the other reading of "1.200", pfx: submultiple to keep } or { err }
+const isPct = (B, c) => /%/.test((B.meta.fmts[c.nf] || '').replace(/"[^"]*"/g, ''));
+const fieldUnit = (B, ref) => { const f = STO.field(B.id, ref.c.id); return f && f.u !== '%%' ? f.u : ref.pfx ? (PRE[ref.pfx.own] || '') + ref.pfx.base : ''; };
+function readNum(B, ref, raw) {
+  const u = fieldUnit(B, ref), p = NUM.parse(raw, { unit: u, pct: isPct(B, ref.c) });
+  if (p.empty) return { v: null }; if (p.err) return p;
+  let k = 1, pfx;
+  if (ref.pfx) { if (p.abs) k = Math.pow(10, -ref.pfx.own); else { pfx = pfxCur(B, ref); k = 1 / pfxScale(ref, pfx); } }   // typed with a suffix: an absolute value, and the shown submultiple goes back to automatic
+  else if (p.abs) k = Math.pow(10, -NUM.siOf(u).exp);
+  const fix = x => +(x * k).toPrecision(15);
+  return { v: fix(p.v), alt: p.alt === undefined ? undefined : fix(p.alt), pfx };
 }
+const readTxt = (B, ref, v, p) => isPct(B, ref.c) ? NUM.show(v * 100) + ' %' : NUM.nice(v, fieldUnit(B, ref), p && p.alt !== undefined ? Math.min(Math.abs(p.v), Math.abs(p.alt)) : 0);
 function editText(v, nfCode) {
   if (typeof v !== 'number') return v == null ? '' : String(v);
   let x = v;
@@ -884,27 +889,8 @@ function applySeries(B) {
 const UNIT_TOK = /^(?:[pnµumkMG]?(?:V|A|W|Ω|F|H|Hz|s|VA|Wb|T)|dB|dBm|dBc|°C|K|%|ppm|V\/V|A\/V|A\/W|V\/A|rad\/s|°|°C\/W|K\/W|W\/K|mm²|mm|cm|m|kg|g|Ω\/m|Ω·m|nV\/√Hz|pA\/√Hz|fA\/√Hz|V\/°C|V\/µs|V\/s|A\/m|T|mT|µH|nH|kHz|MHz|GHz)$/;
 // a short text right after a value is its unit only if it looks like one ("Tab 07." is a note)
 function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || (t.length <= 12 && !/\s/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
-function unitGuess(lab, isTxt) {
-  if (isTxt) return '';
-  const l = lab.trim(), ll = l.toLowerCase();
-  if (/t[eé]rmic|thermal|°c\/w|k\/w/.test(ll)) return '';
-  if (/^(newton passo|passo de newton|newton step|reescalamento|rescal|chute inicial|palpite inicial|initial guess|ic\d? convergid|id convergid|ic\d? converged|id converged|ic\d?0 =)/.test(ll)) return 'A';
-  if (/\/[^/]*\b(corrente|current|tens[aã]o|voltage)\b|\/\s*[iv]_?[a-z]{0,2}\d?$/.test(ll)) return '';   // a ratio of two currents or voltages
-  if (/^(tens[aã]o|voltage|queda de tens)/.test(ll)) return 'V';
-  if (/^(corrente|current)\b/.test(ll)) return 'A';
-  if (/^(resist[eê]ncia|resistance)\b/.test(ll)) return 'Ω';
-  if (/^(capacit[aâ]ncia|capacitance)\b/.test(ll)) return 'F';
-  if (/^(indut[aâ]ncia|inductance)\b/.test(ll)) return 'H';
-  if (/^(frequ[eê]ncia|frequency|polo dominante|dominant pole)\b/.test(ll)) return 'Hz';
-  if (/^(pot[eê]ncia|power)\b(?! factor)/.test(ll)) return 'W';
-  if (/^(margem de fase|phase margin)/.test(ll)) return '°';
-  if (/^(cmrr|psrr)\b/.test(ll)) return 'dB';
-  if (/^(gm\d?|g_m\d?)\b/i.test(l)) return 'A/V';
-  if (/^I(?:[a-z]{1,3}\d?|[A-Z_][A-Za-z0-9_]{0,6}|tot\d?)(?=$|[\s=(,+])/.test(l) && !/^(In|If|Is|It|Its|Ideal|Idle)\b/.test(l)) return 'A';
-  if (/^V(?:[a-z]{1,3}\d?|[A-Z_][A-Za-z0-9_+]{0,9})(?=$|[\s=(,])/.test(l) && !/^(Vai|Ver|Via|Vem|Vez|Vou|Var)\b/.test(l)) return 'V';
-  if (/^R(?:_?[a-zA-Z0-9]{1,4})(?=$|[\s,=(])/.test(l) && !/^(Ref|Run|Rms|RMS)\b/.test(l)) return 'Ω';
-  return '';
-}
+// a value whose workbook gives no unit anywhere: tools/unidades.json declares it by label (no guessing from the text)
+const unitGuess = (lab, isTxt) => isTxt ? '' : (window.UNITS || {})[lab.trim()] || '';
 function segUnit(B, sg) {
   let lab = sg.label ? textOf(B, sg.label) : '';
   if (sg.units.length) return { lab, unit: textOf(B, sg.units[0]) };
@@ -1116,7 +1102,7 @@ async function showTool(it) {
   const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
     const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
   }, STORE.isFav(id) ? 'lit' : '');
-  setBar(it[lang], catName(it.cat), true, [favBtn, ...(TOOL_REP.has(it.cat) ? [iconBtn(IC.more, T('more'), () => toolMenu(it))] : [])]);
+  setBar(it[lang], [catName(it.cat), PROJ.current(id)].filter(Boolean).join(' · '), true, [favBtn, ...(TOOL_REP.has(it.cat) ? [iconBtn(IC.more, T('more'), () => toolMenu(it))] : [])]);
   view.innerHTML = '<div id="toolbody" class="toolbody"></div>';
   try { await TL.render(id, $('#toolbody'), { lang, toast, loadScript }); }
   catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -1148,7 +1134,7 @@ async function showCalc(id, s, gridMode) {
   const favBtn = iconBtn(STORE.isFav(id) ? IC.star : IC.starO, T('fav'), () => {
     const on = STORE.toggleFav(id); favBtn.innerHTML = icon(on ? IC.star : IC.starO); favBtn.classList.toggle('lit', on); toast(on ? T('favAdded') : T('favRemoved'));
   }, STORE.isFav(id) ? 'lit' : '');
-  setBar(it[lang], sh.name, true, [favBtn, ...(it.docs[lang].length ? [iconBtn(IC.book, T('deriv'), () => openDocFor(id))] : []), iconBtn(IC.more, T('more'), () => calcMenu(id, s, gridMode))]);
+  setBar(it[lang], [sh.name, PROJ.current(id)].filter(Boolean).join(' · '), true, [favBtn, ...(it.docs[lang].length ? [iconBtn(IC.book, T('deriv'), () => openDocFor(id))] : []), iconBtn(IC.more, T('more'), () => calcMenu(id, s, gridMode))]);
   // tabs
   tabs.hidden = false;
   const vi = visible.map(([, i]) => i);
@@ -1156,7 +1142,7 @@ async function showCalc(id, s, gridMode) {
   tabs.querySelectorAll('button').forEach(b => b.onclick = () => { const ns = +b.dataset.s; if (ns !== s) replaceRoute(`#/c/${id}/${ns}${gridMode ? '/g' : ''}`, vi.indexOf(ns) > vi.indexOf(s) ? 1 : -1); });
   const on = tabs.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   calc = { B, s, id, refs: [], charts: [], grid: gridMode, vi }; devIdx = 0; errIdx = 0;
-  if (B._last === undefined) B._last = LS.get('last_' + B.key, null);
+  if (B._last === undefined) { const n = LS.get('lf_' + B.key, null); B._last = n ? STO.cellOf(id, n) : null; }
   view.innerHTML = '<div id="sheetbody"></div>';
   renderSheet();
 }
@@ -1165,8 +1151,11 @@ const TOOL_REP = new Set(['tcod', 'tbas', 'tcir', 'tcnv', 'pinpc', 'pinav', 'pin
 function toolMenu(it) {
   const list = $('#toolbody .iclist');   // the IC database's list: the report is of one opened chip
   openSheet(`<h4>${esc(it[lang])}</h4>
+    <button class="mi" data-a="psave">${icon(IC.save)}${esc(PROJ.t.save)}</button>
+    <button class="mi" data-a="plist">${icon(IC.folder)}${esc(PROJ.t.mine)}<span class="chk">${PROJ.count(it.id) || ''}</span></button>
     <button class="mi" data-a="rep">${icon(IC.doc)}${esc(T('repSave'))}</button>
     <button class="mi" data-a="ropen">${icon(IC.folder)}${esc(T('repOpen'))}</button>`, sh => {
+    PROJ.bindMenu(sh, it.id);
     sh.querySelector('[data-a=rep]').onclick = () => list ? afterSheet(() => toast(T('repPickIc'))) : reportDialog(null, it);
     sh.querySelector('[data-a=ropen]').onclick = () => afterSheet(() => pickReport());
   });
@@ -1174,6 +1163,8 @@ function toolMenu(it) {
 function calcMenu(id, s, gridMode) {
   const B = calc.B;
   openSheet(`<h4>${esc(itemOf(id)[lang])}</h4>
+    <button class="mi" data-a="psave">${icon(IC.save)}${esc(PROJ.t.save)}</button>
+    <button class="mi" data-a="plist">${icon(IC.folder)}${esc(PROJ.t.mine)}<span class="chk">${PROJ.count(id) || ''}</span></button>
     <button class="mi" data-a="grid">${icon(gridMode ? IC.form : IC.grid)}${esc(gridMode ? T('viewForm') : T('viewGrid'))}</button>
     <button class="mi" data-a="reset">${icon(IC.reset)}${esc(T('reset'))}</button>
     <button class="mi" data-a="keys">${icon(IC.pin)}${esc(T('keysEdit'))}</button>
@@ -1183,6 +1174,7 @@ function calcMenu(id, s, gridMode) {
     <button class="mi" data-a="rep">${icon(IC.doc)}${esc(T('repSave'))}</button>
     <button class="mi" data-a="ropen">${icon(IC.folder)}${esc(T('repOpen'))}</button>
     <button class="mi" data-a="pin">${icon(IC.addHome)}${esc(T('pinHome'))}</button>`, sh => {
+    PROJ.bindMenu(sh, id);
     sh.querySelector('[data-a=rep]').onclick = () => reportDialog(B);
     sh.querySelector('[data-a=ropen]').onclick = () => afterSheet(() => pickReport());
     sh.querySelector('[data-a=coll]').onclick = () => afterSheet(() => setAllCollapsed(true));
@@ -1192,9 +1184,8 @@ function calcMenu(id, s, gridMode) {
     sh.querySelector('[data-a=reset]').onclick = () => afterSheet(() => {
       if (!confirm(T('resetQ'))) return;
       for (const t of B.growTables()) B.setRows(t, 0);
-      LS.set('rows_' + B.key, {});
       for (const k of B.base.keys()) B.reset(k);
-      LS.set('in_' + B.key, {});
+      STO.setAll(B.key, {}, {}); LS.set('pcur_' + id, null);
       applySeries(B);
       B.calc(); renderSheet(); toast(T('restored'));
     });
@@ -1995,12 +1986,11 @@ function renderSheet() {
     const g = B.growTables().find(x => x.s + ':' + x.L === btn.dataset.gt); if (!g) return;
     const op = +btn.dataset.op;
     if (op < 0 && g.n) {   // forget the inputs of the removed point
-      const vr = B.vrow(g, g.n), saved = LS.get('in_' + B.key, {});
-      for (const c of g.cells) delete saved[XL.cid(g.s, vr, c[1])];
-      LS.set('in_' + B.key, saved);
+      const vr = B.vrow(g, g.n);
+      STO.drop(B, g.cells.map(c => XL.cid(g.s, vr, c[1])));
     }
     B.setRows(g, g.n + op);
-    const ex = LS.get('rows_' + B.key, {}); ex[btn.dataset.gt] = g.n; LS.set('rows_' + B.key, ex);
+    STO.setRows(B, g, g.n);
     B.calc(); renderSheet();
     if (op > 0) { const ins = document.querySelectorAll(`#sheetbody button.addpt[data-gt="${btn.dataset.gt}"]`)[0]; const tr = ins && ins.closest('tr').previousElementSibling; const f = tr && tr.querySelector('input'); if (f) f.focus(); }
   });
@@ -2008,6 +1998,7 @@ function renderSheet() {
   body.querySelectorAll('.cl[data-ck]').forEach(el => { const h = el.querySelector(':scope > .sh, :scope > .cap, :scope > .sub'); if (h) h.onclick = e => { if (e.target.closest('.seg, button, input, a')) return; toggleColl(el); }; });
   bindSeries(body, false);
   body.querySelectorAll('.dli[data-go]').forEach(el => el.onclick = () => { const ns = +el.dataset.go; replaceRoute(`#/c/${calc.id}/${ns}`, calc.vi.indexOf(ns) > calc.vi.indexOf(s) ? 1 : -1); });
+  body.querySelectorAll('.cmt').forEach(c => c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } });
   body.querySelectorAll('.cmt').forEach(c => c.onclick = (e) => { e.stopPropagation(); openSheet(`<div class="note rt" style="padding:18px 16px;font-size:14px;color:var(--fg)">${richText(c.dataset.t)}</div>`); });
   body.querySelectorAll('.it').forEach(row => { if (!row.querySelector('input,select') && row.querySelector('.v[data-k]')) { row.classList.add('tap'); row.onclick = () => resultMenu(row); } });
   // a calculated value right above its "Escolha o valor real" field: a button copies it there unrounded (theoretical design)
@@ -2034,10 +2025,13 @@ function cellRef(B, c, mode) {   // registers a live value element
   calc.refs.push({ c, mode });
   return k;
 }
-function inputHtml(B, c, cls) {
-  const k = cellRef(B, c, 'in');
-  if (c.dv) return `<select class="${cls || 'inp'}" data-k="${k}"></select>`;
-  return `<input class="${cls || 'inp'}" data-k="${k}" inputmode="${isNumCell(B, c) ? 'decimal' : 'text'}" enterkeyhint="done" autocomplete="off">`;
+// a name for the screen reader (and for messages): "V_CC — Tensão…" without the typesetting marks
+const plainLab = s => String(s || '').replace(/_\{([^}]*)\}/g, ' $1').replace(/[_^{}]/g, ' ').replace(/\s+/g, ' ').replace(/\s*[:=]\s*$/, '').trim();
+function inputHtml(B, c, cls, lab) {
+  const k = cellRef(B, c, 'in'), ref = calc.refs[k]; ref.lab = plainLab(lab || cellLabel(B, c));
+  const al = ` aria-label="${esc(ref.lab || T('inputs'))}"`;
+  if (c.dv) return `<select class="${cls || 'inp'}" data-k="${k}"${al}></select>`;
+  return `<input class="${cls || 'inp'}" data-k="${k}"${al} inputmode="${isNumCell(B, c) ? 'decimal' : 'text'}" enterkeyhint="done" autocomplete="off">`;
 }
 function isNumCell(B, c) { const v = B.consts.get(c.id); return typeof v === 'number' || v === null || v === undefined; }
 // capacitance, inductance and resistance inputs: a tap on the unit cycles the submultiple the number is shown and typed in
@@ -2064,7 +2058,7 @@ function pfxInfo(B, c, unit, lab) {
 }
 // the submultiple in use: the one the user picked, else the largest that keeps the number ≥ 1
 function pfxCur(B, ref) {
-  const p = ref.pfx, saved = LS.get('pfx_' + B.key, {})[ref.c.id];
+  const p = ref.pfx, saved = STO.pfx(B, ref.c.id);
   if (p.opts.includes(saved)) return saved;
   const v = B.consts.get(ref.c.id), a = typeof v === 'number' ? Math.abs(v) * Math.pow(10, p.own) : 0;
   if (!a) return p.opts.includes(p.own) ? p.own : p.opts[Math.floor(p.opts.length / 2)];
@@ -2084,12 +2078,12 @@ function pfxButton(B, c, unit, lab) {
   ref.pfx = pf;
   return `<button type="button" class="pfx" data-pk="${calc.refs.length - 1}" title="${esc(T('pfxTip'))}"></button>`;
 }
-function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" data-t="${esc(supUnit(t))}">i</span>` : ''; }
+function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(supUnit(t))}">i</span>` : ''; }
 
 // "Escolha o valor real" right under a calculated value: flag a chosen value far from the calculated one
 const CHOSEN = /^(escolha o valor real|choose the actual value)$/i;
 const DEV_WARN = 0.10, DEV_BAD = 0.30;   // E12 rounding stays within ~10 %; beyond 30 % the design targets drift visibly
-let lastCalcOut = null, lastCalcCap = false;
+let lastCalcOut = null, lastCalcCap = false, lastCalcLab = '';
 function renderItem(B, sg) {
   if (!sg.vals.length) return `<div class="note">${escSup([sg.label, ...sg.units, ...sg.notes].filter(Boolean).map(c => textOf(B, c)).join(' '))}</div>`;
   const st = sg.vals[0] ? B.meta.styles[sg.vals[0].st] : {};
@@ -2104,11 +2098,11 @@ function renderItem(B, sg) {
   let vh;
   let devh = '', pfxh = '';
   if (v.inp) {
-    vh = inputHtml(B, v).replace('<', `<span hidden data-cid="${v.id}"></span><`);
+    vh = inputHtml(B, v, '', CHOSEN.test(lab.trim()) && lastCalcLab ? lastCalcLab + ' — ' + lab : lab).replace('<', `<span hidden data-cid="${v.id}"></span><`);
     pfxh = pfxButton(B, v, unit, lab);
     if (lastCalcOut && CHOSEN.test(lab.trim()) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
     lastCalcOut = null;
-  } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); }
+  } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); lastCalcLab = lab; }
   const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${escSup(unit)}</span>` : '';
   const nh = notes ? `<small>${mathLab(notes)}</small>` : '';
   return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
@@ -2189,8 +2183,8 @@ function renderTable(B, t) {
         const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
         h += `<th${sty}>${escSup(textOf(B, c))}</th>`; continue;
       }
-      if (c.inp) { const ih = inputHtml(B, c, 'ti'), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
-      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${escSup(textOf(B, c))}${nt ? `<span class="cmt" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
+      if (c.inp) { const ih = inputHtml(B, c, 'ti', [rowLab, colHdr[col]].map(x => String(x || '').trim()).filter(Boolean).join(', ')), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
+      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${escSup(textOf(B, c))}${nt ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
       if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${escSup(textOf(B, c))}${comment(B, c)}</td>`; continue; }
       const k = cellRef(B, c, 'out');
       h += `<td data-k="${k}"${colHdr[col] ? ` data-hu="${esc(colHdr[col].trim())}"` : ''}></td>`;
@@ -2239,9 +2233,18 @@ function fitTables(root) {
 }
 // the quick tools and pinouts build their own tables: size those as they appear
 let fitPend = 0;
+// inputs drawn by the quick tools: the screen reader takes the name from the row's label, the heading or the placeholder
+function nameInputs() {
+  for (const el of document.querySelectorAll('#view input:not([aria-label]):not([aria-labelledby]), #view select:not([aria-label]):not([aria-labelledby])')) {
+    if (el.labels && el.labels.length) continue;
+    const it = el.closest('.it'), lb = it && it.querySelector('.lb'), prev = el.closest('.bandrow, label'), cap = el.closest('.sec') && el.closest('.sec').querySelector('.cap');
+    const t = lb ? (lb.firstChild && lb.firstChild.nodeType === 3 ? lb.firstChild.textContent : lb.textContent) : prev ? prev.textContent : el.placeholder || el.title || (cap && cap.textContent);
+    if (t && t.trim()) el.setAttribute('aria-label', plainLab(t).slice(0, 120));
+  }
+}
 new MutationObserver(() => {
   if (fitPend) return;
-  fitPend = requestAnimationFrame(() => { fitPend = 0; document.querySelectorAll('table.t:not([data-fit])').forEach(fitText); });
+  fitPend = requestAnimationFrame(() => { fitPend = 0; document.querySelectorAll('table.t:not([data-fit])').forEach(fitText); nameInputs(); });
 }).observe(document.body, { childList: true, subtree: true });
 
 function renderGrid(B, s) {
@@ -2286,7 +2289,7 @@ function renderGrid(B, s) {
 function bindInputs(root) {
   root.querySelectorAll('.pfx').forEach(b => b.onclick = () => {
     const ref = calc.refs[+b.dataset.pk], B = calc.B, o = ref.pfx.opts;
-    const sv = LS.get('pfx_' + B.key, {}); sv[ref.c.id] = o[(o.indexOf(pfxCur(B, ref)) + 1) % o.length]; LS.set('pfx_' + B.key, sv);
+    STO.setPfx(B, ref.c.id, o[(o.indexOf(pfxCur(B, ref)) + 1) % o.length]);
     refresh();
   });
   root.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => {
@@ -2302,6 +2305,11 @@ function bindInputs(root) {
       el.onchange = () => commit(ref, el.value, el);
       return;
     }
+    if (el.inputMode === 'decimal') el.numPreview = raw => {
+      const B = calc && calc.B; if (!B) return null; const p = readNum(B, ref, raw); if (p.v === null) return null; if (p.err) return { t: p.err, bad: 1 };
+      const f = STO.field(B.id, ref.c.id), no = f && NUM.outside(p.v, f.r, '', isPct(B, ref.c)); if (no && p.alt === undefined) return { t: no, bad: 1 };
+      return { t: '= ' + readTxt(B, ref, p.v, p) + (p.alt !== undefined ? NUM.t.or + readTxt(B, ref, p.alt, p) : '') };
+    };
     el.onfocus = () => {
       const v = calc.B.consts.get(ref.c.id);
       el.value = ref.pfx ? editText(typeof v === 'number' ? +(v * pfxScale(ref, pfxCur(calc.B, ref))).toPrecision(12) : v, '') : editText(v, calc.B.meta.fmts[ref.c.nf]);
@@ -2314,25 +2322,26 @@ function bindInputs(root) {
   });
 }
 function commit(ref, raw, el) {
-  const B = calc.B, c = ref.c;
-  const old = B.consts.get(c.id);
-  let v;
-  if (c.dv || !isNumCell(B, c)) v = raw;
-  else {
-    const code = B.meta.fmts[c.nf] || '';
-    v = parseInput(raw, /%/.test(code.replace(/"[^"]*"/g, '')));
-    if (v === undefined) { toast(T('invalid')); refresh(); return; }
-    if (ref.pfx && typeof v === 'number') {
-      // typed with its own suffix ("4,7n"): an absolute value, and the shown submultiple goes back to automatic
-      if (/[pnuµμmkKMGT]$/.test(String(raw).trim())) { v = v / Math.pow(10, ref.pfx.own); const sv = LS.get('pfx_' + B.key, {}); delete sv[c.id]; LS.set('pfx_' + B.key, sv); }
-      else { const e = pfxCur(B, ref); v = v / pfxScale(ref, e); const sv = LS.get('pfx_' + B.key, {}); sv[c.id] = e; LS.set('pfx_' + B.key, sv); }   // keeps the submultiple it was typed in
-      v = +v.toPrecision(15);
-    }
+  const B = calc.B, c = ref.c, old = B.consts.get(c.id);
+  if (c.dv || !isNumCell(B, c)) {
+    if (!String(raw).trim() && B.base.get(c.id) != null) return refuse(T('noEmpty'), el);
+    if (raw === old) { refresh(); return; }
+    setVal(c, raw); return;
   }
-  if ((v === null || (typeof v === 'string' && !v.trim())) && B.base.get(c.id) != null) { toast(T('noEmpty')); if (el) el.dataset.force = 1; refresh(); if (el) delete el.dataset.force; return; }
-  if (v === old || (v === null && old == null)) { refresh(); return; }
-  setVal(c, v);
+  const p = readNum(B, ref, raw);
+  if (p.err) return refuse(p.err, el);
+  if (p.v === null && B.base.get(c.id) != null) return refuse(T('noEmpty'), el);
+  const f = STO.field(B.id, c.id), why = v => v === null || !f ? '' : NUM.outside(v, f.r, ref.lab || '', isPct(B, c));
+  // of the two readings of "1.200", one outside the field's range is not a candidate
+  if (p.alt !== undefined && why(p.v) && !why(p.alt)) { p.v = p.alt; p.alt = undefined; }
+  if (p.alt !== undefined && why(p.alt)) p.alt = undefined;
+  const no = why(p.v); if (no) return refuse(no, el);
+  if (ref.pfx) STO.setPfx(B, c.id, p.pfx);   // keeps the submultiple it was typed in
+  if (p.v === old || (p.v === null && old == null)) refresh(); else setVal(c, p.v);
+  if (p.alt !== undefined) NUM.notice(NUM.t.read(String(raw).trim(), readTxt(B, ref, p.v, p)), NUM.t.use(readTxt(B, ref, p.alt, p)), () => { if (calc && calc.B === B) setVal(c, p.alt); });
 }
+// a value the field cannot take: says why and puts the previous one back
+function refuse(msg, el) { NUM.notice(msg); if (el) el.dataset.force = 1; refresh(); if (el) delete el.dataset.force; }
 function useCalc(ref) {
   const B = calc.B, v = B.v(ref.dev.id);
   if (typeof v !== 'number' || !isFinite(v)) { toast(T('invalid')); return; }
@@ -2342,8 +2351,8 @@ function useCalc(ref) {
 function setVal(c, v) {
   const B = calc.B;
   B.set(c.id, v);
-  B._last = c.id; LS.set('last_' + B.key, c.id);
-  const saved = LS.get('in_' + B.key, {}); saved[c.id] = v; LS.set('in_' + B.key, saved);
+  B._last = c.id; LS.set('lf_' + B.key, STO.nameAt(B.id, c.id));
+  if (!STO.set(B, c.id, v)) toast(T('saveFail'));
   const t0 = performance.now();
   B.calc();
   refresh();
@@ -2573,11 +2582,32 @@ function b64uDec(code) { const s = atob(code.replace(/-/g, '+').replace(/_/g, '/
 function toolCode(it, name) {
   return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 1, t: 1, id: it.id, lang, name, ts: Date.now(), tl: LS.get('tl_' + it.id, {}) }));
 }
-function projectCode(B, name) {
-  return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 1, id: B.id, lang: B.lang, name, ts: Date.now(), in: LS.get('in_' + B.key, {}), rows: LS.get('rows_' + B.key, {}), eser: LS.get('eser_' + B.id, null) }));
+// everything typed in a calculator, by field name (a project, or what a PDF carries)
+function stateOf(B) { return { l: B.lang, f: STO.vals(B.key), rows: STO.rows(B.key), eser: LS.get('eser_' + B.id, null) }; }
+function projectCode(B, name) { return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 2, id: B.id, name, ts: Date.now(), ...stateOf(B) })); }
+// puts a saved state back; the other language's copy has the same fields, and a list choice goes over by its place in the list
+async function applyState(id, st) {
+  const L = st.l === 'en' ? 'en' : 'pt', ls = L === lang ? [L] : [L, lang];
+  STO.setAll(id + '_' + L, st.f, st.rows);
+  if (L !== lang) {
+    const lists = {};
+    try {
+      for (const x of ls) { await loadScript('data/' + id + '_' + x + '.js'); lists[x] = regs[id + '_' + x].meta.sheets.map(s => s.dv || []); }
+    } catch (e) { }
+    const f = {};
+    for (const n in st.f || {}) {
+      const v = st.f[n]; if (typeof v === 'number' || v === null) { f[n] = v; continue; }
+      const c = STO.cellOf(id, n); if (c === null || !lists[lang]) continue;
+      const s = Math.floor(c / 1e7), r = Math.floor(c / 1000) % 10000, col = c % 1000, at = x => { const d = lists[x][s].find(d => r >= d.r[0] && r <= d.r[2] && col >= d.r[1] && col <= d.r[3]); return d && d.list || []; };
+      const i = at(L).indexOf(v); if (i >= 0 && at(lang)[i] !== undefined) f[n] = at(lang)[i]; else if (!at(L).length && !at(lang).length) f[n] = v;
+    }
+    STO.setAll(id + '_' + lang, f, st.rows);
+  }
+  if (st.eser) LS.set('eser_' + id, st.eser); else localStorage.removeItem('eser_' + id);
+  for (const x of ls) { delete books[id + '_' + x]; LS.set('lf_' + id + '_' + x, null); }
 }
 // a report's code → its inputs saved for that calculator; answers the route to open (null: not opened)
-function importCode(code) {
+async function importCode(code) {
   let st = null; try { st = JSON.parse(b64uDec(code)); } catch (e) { st = null; }
   const it = st && st.a === 'ElectroniCalc' ? itemOf(st.id) : null;
   if (!it) { alert(T('repBad')); return null; }
@@ -2585,20 +2615,8 @@ function importCode(code) {
   if (!confirm(T('repAsk')(st.name || it[lang], it[lang], when))) return null;
   if (st.t) {   // a quick tool: its saved fields
     if (st.tl && Object.keys(st.tl).length) LS.set('tl_' + st.id, st.tl); else localStorage.removeItem('tl_' + st.id);   // empty: the tool's defaults
-    LS.set('rname_' + st.id, st.name || '');
-    toast(T('repLoaded'));
-    return '#/c/' + st.id;
-  }
-  const keys = [st.id + '_' + st.lang];
-  LS.set('in_' + keys[0], st.in || {}); LS.set('rows_' + keys[0], st.rows || {});
-  if (st.lang !== lang) {   // the other language's copy has the same cells; its text choices (lists) keep their own values
-    const k = st.id + '_' + lang, num = {};
-    for (const c in st.in || {}) if (typeof st.in[c] === 'number' || st.in[c] === null) num[c] = st.in[c];
-    LS.set('in_' + k, num); LS.set('rows_' + k, st.rows || {}); keys.push(k);
-  }
-  if (st.eser) LS.set('eser_' + st.id, st.eser);
-  for (const k of keys) { delete books[k]; LS.set('last_' + k, null); }
-  LS.set('rname_' + st.id, st.name || '');
+  } else await applyState(st.id, st.v >= 2 ? st : { l: st.lang, f: STO.fromCells(st.id, st.in), rows: STO.fromRows(st.id, st.rows), eser: st.eser });   // up to 1.11.0: by cell position
+  LS.set('rname_' + st.id, st.name || ''); LS.set('pcur_' + st.id, null);
   toast(T('repLoaded'));
   return '#/c/' + st.id;
 }
@@ -2621,7 +2639,7 @@ function pickReport() {
     const f = inp.files && inp.files[0]; if (!f) return;
     const code = codeInPdf(new Uint8Array(await f.arrayBuffer()));
     if (!code) { alert(T('repBad')); return; }
-    const to = importCode(code); if (to) openRoute(to);
+    const to = await importCode(code); if (to) openRoute(to);
   };
   inp.click();
 }
@@ -2918,6 +2936,7 @@ window.__dbg = { analyze, books, sheetModel, getBook, autoKeys, autoKeysWide, de
 document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
 const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3');
 if (!history.state) history.replaceState({ d: 0 }, '');
+PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
 lastDepth = depth();
 navLabels();
 route();

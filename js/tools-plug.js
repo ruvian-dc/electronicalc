@@ -156,7 +156,7 @@ function mcuDb(kind, host, U) {
   };
   const line = d => [bytes(d.f) + ' Flash', bytes(d.r) + ' RAM', d.e ? bytes(d.e) + ' EEPROM' : '', d.np ? d.np + T([' pinos', ' pins']) : '', d.v ? dec(L, d.v[0]) + '–' + dec(L, d.v[1]) + ' V' : ''].filter(Boolean).join(' · ');
   const list = () => {
-    let h = `<div class="sec"><div class="icsrch"><input type="search" id="mq" placeholder="${esc(T(kind === 'pic' ? ['Buscar: PIC16F877A, 18F4550, dsPIC33…', 'Search: PIC16F877A, 18F4550, dsPIC33…'] : ['Buscar: ATmega328P, ATtiny85, SAMD21…', 'Search: ATmega328P, ATtiny85, SAMD21…']))}" value="${esc(st.q)}" autocomplete="off"></div>`;
+    let h = `<div class="sec"><div class="icsrch"><input type="search" id="mq" aria-label="${esc(T(['Buscar', 'Search']))}" placeholder="${esc(T(kind === 'pic' ? ['Buscar: PIC16F877A, 18F4550, dsPIC33…', 'Search: PIC16F877A, 18F4550, dsPIC33…'] : ['Buscar: ATmega328P, ATtiny85, SAMD21…', 'Search: ATmega328P, ATtiny85, SAMD21…']))}" value="${esc(st.q)}" autocomplete="off"></div>`;
     h += `<div class="pvtabs icf mf"><button data-f="" class="${st.f ? '' : 'on'}">${esc(T(['Todos', 'All']))}</button>${FAMS[kind].map(([f]) => `<button data-f="${esc(f)}" class="${st.f === f ? 'on' : ''}">${esc(f === 'Automotivo' && L ? 'Automotive' : f)}</button>`).join('')}<button data-fav="1" class="${st.fav ? 'on' : ''}">★</button></div>`;
     const nf = (st.fl ? 1 : 0) + (st.ram ? 1 : 0) + (st.pins ? 1 : 0) + st.need.length;
     h += `<button class="mfilt${st.open ? ' open' : ''}">${esc(T(['Filtros', 'Filters']))}${nf ? ` <small>${nf}</small>` : ''}</button>`;

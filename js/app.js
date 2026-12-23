@@ -773,8 +773,8 @@ function sheetModel(B, s) {
     const [r, col, st, nf, v0, inp] = c;
     const v = v0 === '\u0001f' ? 'f' : v0;   // a literal text "f" (escaped: 'f' marks a formula)
     if (hr.has(r) || hc.has(col)) continue;
-    // the transistor sheets open with a banner "Amplificador … (BJT)/(MOSFET)": the app title already says it
-    if (r === 1 && col === 1 && typeof v0 === 'string' && /\((BJT|MOSFET)\)\s*$/.test(v0)) continue;
+    // the Principal/Main tab opens with the name of the workbook in A1: the app title already says it
+    if (r === 1 && col === 1 && typeof v0 === 'string' && !inp && /^(Principal|Main)$/.test(sh.name)) continue;
     const isF = v0 === 'f';
     if (!isF && !inp && (v === null || v === undefined || v === '')) continue;   // an empty input cell stays (blank point of a table)
     const cell = { r, c: col, st, nf, f: isF, inp: !!inp, id: XL.cid(s, r, col), m: merges[r + ',' + col] };

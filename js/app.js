@@ -766,7 +766,8 @@ function cellLabel(B, c) {
 // beside them; tables: [header row or 0, first row, last row, first column, last column, column of long notes],
 // read as one table, blank columns and all
 const LAYOUT = {
-  ldo: { 10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
+  ldo: { 9: { tables: [[5, 6, 9, 2, 7, 7], [12, 13, 15, 2, 7, 7], [18, 19, 26, 2, 7, 7], [29, 30, 32, 2, 7, 7], [35, 36, 39, 2, 7, 7], [42, 43, 47, 2, 7, 7], [50, 51, 57, 2, 7, 7], [0, 60, 62, 2, 4]] },
+    10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
   filters: { 1: { hide: [[5, 10, 18, 10]], tables: [[15, 16, 17, 2, 6]] }, 6: { hide: [[5, 6, 11, 6]], tables: [[0, 5, 6, 2, 5]] } },
   noise: { 3: { tables: [[15, 16, 21, 2, 6]] } },
   nbr5410: { 3: { hide: [[16, 7, 16, 7]], tables: [[10, 11, 15, 4, 7], [0, 20, 20, 4, 7]] } },

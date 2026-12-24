@@ -226,6 +226,11 @@ table.t td.in.tx input { text-align: left; }
 .chart { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; padding: 8px 6px 6px; position: relative; }
 .chart .ct { font-weight: 700; font-size: 13px; padding: 2px 6px 6px; }
 .ch-tip { position: absolute; display: none; pointer-events: none; background: rgba(20,28,40,.92); color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 8px; z-index: 3; max-width: 70%; }
+.chart .cb { position: relative; } .chart canvas { display: block; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sec.reading { overflow: visible; position: relative; z-index: 4; }
+.ch-tip { font-size: 13.5px; line-height: 1.4; padding: 7px 11px; max-width: none; width: 100%; background: #141c28; box-shadow: 0 2px 10px rgba(0,0,0,.3); } .ch-tip > b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.ch-tip div { display: inline-block; margin-right: 14px; } .ch-tip div b { white-space: nowrap; }
+:root.dark .ch-tip { background: #33415a; }
 .ch-tip i, .ch-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .ch-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 6px 2px; font-size: 12px; color: var(--mute); }
 .ch-li { cursor: pointer; } .ch-li.off { opacity: .35; text-decoration: line-through; }

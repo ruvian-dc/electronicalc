@@ -41,6 +41,8 @@ function eng(v, dec) {
   return v.toExponential(2);
 }
 
+let reading = null;   // the chart whose reading is on screen
+document.addEventListener('pointerdown', e => { if (reading && !reading.el.contains(e.target)) reading.clear(); }, { passive: true });
 class Chart {
   constructor(el, spec, opts) {
     this.el = el; this.spec = spec; this.opts = opts || {};
@@ -50,12 +52,40 @@ class Chart {
     this.legend = document.createElement('div'); this.legend.className = 'ch-leg';
     el.appendChild(this.legend);
     this.hidden = new Set();
-    const h = (e) => { const r = this.cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; this.hover(t.clientX - r.left, t.clientY - r.top); };
-    this.cv.addEventListener('pointerdown', e => { h(e); });
-    this.cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') h(e); });
-    this.cv.addEventListener('pointerleave', () => { this.cross = null; this.tip.style.display = 'none'; this.draw(); });
+    this.bindRead();
   }
-  setData(data) { this.data = data; this.buildLegend(); this.draw(); }
+  // reading the points: the mouse reads as it passes; a finger that holds (or starts sideways) takes the chart, so the page
+  // no longer scrolls under it, and slides from point to point. The reading stays after the finger leaves; a touch elsewhere clears it
+  bindRead() {
+    const cv = this.cv, at = e => { const r = cv.getBoundingClientRect(); this.hover(e.clientX - r.left, e.clientY - r.top); };
+    let x0 = 0, y0 = 0, timer = 0, down = false, last = null;
+    this.scrub = false;
+    const grab = e => { clearTimeout(timer); this.scrub = true; at(e); };
+    const end = () => { clearTimeout(timer); down = false; this.scrub = false; };
+    cv.addEventListener('pointerdown', e => {
+      if (reading && reading !== this) reading.clear();
+      reading = this;
+      if (e.pointerType === 'mouse' || (this.data && this.data.kind === 'hbar')) return at(e);
+      down = true; x0 = e.clientX; y0 = e.clientY; last = e;
+      clearTimeout(timer); timer = setTimeout(() => { if (down) grab(last); }, 170);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse') return at(e);
+      if (!down) return;
+      last = e;
+      if (this.scrub) return at(e);
+      const dx = Math.abs(e.clientX - x0), dy = Math.abs(e.clientY - y0);
+      if (dx > 6 && dx > dy) grab(e); else if (dy > 10) end();   // up or down first: the page scrolls
+    });
+    cv.addEventListener('touchmove', e => { if (this.scrub && e.cancelable) e.preventDefault(); }, { passive: false });
+    cv.addEventListener('contextmenu', e => { if (down || this.scrub) e.preventDefault(); });
+    cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse' && down) at(e); end(); });
+    cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.clear(); });
+  }
+  clear() { const box = this.el.closest('.sec'); if (box) box.classList.remove('reading'); this.cross = null; this.tip.style.display = 'none'; if (reading === this) reading = null; if (this.cv.isConnected) this.draw(); }
+  setData(data) { this.data = data; this.cross = null; this.tip.style.display = 'none'; this.cv.style.touchAction = data.kind === 'hbar' ? '' : 'pan-y'; this.buildLegend(); this.draw(); }
+  loc(s) { return this.data && this.data.dec === ',' ? String(s).replace('.', ',') : String(s); }
   buildLegend() {
     this.legend.innerHTML = '';
     this.data.series.forEach((s, i) => {
@@ -63,7 +93,7 @@ class Chart {
       const b = document.createElement('span');
       b.className = 'ch-li' + (this.hidden.has(i) ? ' off' : '');
       b.innerHTML = `<i style="background:#${s.color}"></i>${escapeHtml(s.name).replace(/θJA\b/g, 'θ<sub>JA</sub>')}`;
-      b.onclick = () => { this.hidden.has(i) ? this.hidden.delete(i) : this.hidden.add(i); this.buildLegend(); this.draw(); };
+      b.onclick = () => { this.hidden.has(i) ? this.hidden.delete(i) : this.hidden.add(i); this.cross = null; this.tip.style.display = 'none'; this.buildLegend(); this.draw(); };
       this.legend.appendChild(b);
     });
   }
@@ -106,7 +136,7 @@ class Chart {
     const sy = scale('y', rng('y', p => p[1]));
     const hasY2 = vis.some(s => s.y2);
     const sy2 = hasY2 ? scale('y2', rng('y2', p => p[1])) : null;
-    const fmtT = v => eng(v, 3);
+    const fmtT = v => this.loc(eng(v, 3));
     let wl = 0; for (const t of sy.ticks) wl = Math.max(wl, g.measureText(fmtT(t)).width);
     let wr = 0; if (sy2) for (const t of sy2.ticks) wr = Math.max(wr, g.measureText(fmtT(t)).width);
     const padL = Math.ceil(wl) + 10 + (ax.y && ax.y.title ? 14 : 0), padR = sy2 ? Math.ceil(wr) + 10 + (ax.y2 && ax.y2.title ? 14 : 0) : 12;
@@ -196,9 +226,21 @@ class Chart {
     });
     // crosshair
     if (this.cross) {
-      const { x } = this.cross;
-      g.strokeStyle = fg; g.globalAlpha = 0.5; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x + 0.5, padT); g.lineTo(x + 0.5, padT + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-      for (const h of this.cross.hits) { g.fillStyle = '#' + h.s.color; g.beginPath(); g.arc(h.px, h.py, 4.5, 0, 7); g.fill(); }
+      const { x, hits, xlab } = this.cross, card = css.getPropertyValue('--card').trim() || '#fff';
+      if (isBar) { const bw = pw / (sx.hi - sx.lo); g.fillStyle = fg; g.globalAlpha = 0.09; g.fillRect(x - bw / 2, padT, bw, ph); g.globalAlpha = 1; }
+      else {
+        g.strokeStyle = fg; g.lineWidth = 1.5; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke();
+        // with few curves, a line from each point to its axis
+        g.lineWidth = 1; g.setLineDash([4, 3]); if (hits.length <= 3) for (const h of hits) { g.strokeStyle = '#' + h.s.color; g.beginPath(); g.moveTo(h.px, h.py); g.lineTo(h.s.y2 ? padL + pw : padL, h.py); g.stroke(); }
+        g.setLineDash([]); g.globalAlpha = 1;
+        for (const h of hits) if (h.py >= padT - 1 && h.py <= padT + ph + 1) {
+          g.fillStyle = '#' + h.s.color; g.globalAlpha = 0.28; g.beginPath(); g.arc(h.px, h.py, 13, 0, 7); g.fill(); g.globalAlpha = 1;
+          g.beginPath(); g.arc(h.px, h.py, 7, 0, 7); g.fill(); g.strokeStyle = card; g.lineWidth = 2.5; g.stroke();
+        }
+      }
+      // the x value on the axis itself
+      g.font = '700 12px system-ui, sans-serif'; const w = g.measureText(xlab).width + 12, bx = Math.max(0, Math.min(W - w, x - w / 2));
+      g.fillStyle = fg; g.fillRect(bx, padT + ph + 2, w, 18); g.fillStyle = card; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(xlab, bx + w / 2, padT + ph + 11.5);
     }
   }
   drawH() {
@@ -252,14 +294,14 @@ class Chart {
     const r = (this.hrows || []).find(h => py >= h.y0 && py < h.y1); if (!r) return;
     this.tip.innerHTML = `<div><i style="background:#${r.color}"></i>${escapeHtml(r.lab)}: <b>${escapeHtml(r.val)}</b></div>`;
     this.tip.style.display = 'block';
-    this.tip.style.left = '0px'; this.tip.style.top = Math.max(0, r.y0 - this.tip.offsetHeight - 2) + 'px';
+    this.place();
   }
   hover(px, py) {
     if (this.data && this.data.kind === 'hbar') return this.hoverH(px, py);
     const geo = this.geo; if (!geo || !this.data) return;
-    if (px < geo.padL || px > geo.padL + geo.pw) return;
+    px = Math.max(geo.padL, Math.min(geo.padL + geo.pw, px));   // past the edge the last point keeps
     const hits = [];
-    let xval = null;
+    const near = [];
     this.data.series.forEach((s, i) => {
       if (this.hidden.has(i)) return;
       const yf = s.y2 ? geo.Y2 : geo.Y;
@@ -267,21 +309,35 @@ class Chart {
       s.pts.forEach((p, k) => {
         const xv = (this.data.kind === 'bar') ? k : (this.data.categorical ? p[2] : p[0]);
         if (p[1] === null || xv === null || !isFinite(p[1])) return;
-        const x = geo.X(xv); const dd = Math.abs(x - px);
-        if (dd < bd) { bd = dd; best = [p, x, yf(p[1]), k]; }
+        const x = geo.X(xv), y = yf(p[1]);
+        if (!isFinite(x) || !isFinite(y) || x < geo.padL - 1 || x > geo.padL + geo.pw + 1) return;
+        const dd = Math.abs(x - px) + (s.noline ? 0.2 * Math.abs(y - py) : 0);   // loose points one above the other: the height decides
+        if (dd < bd) { bd = dd; best = [p, x, y, k]; }
       });
-      if (best && bd < 40) { hits.push({ s, p: best[0], px: best[1], py: best[2], k: best[3] }); if (xval === null) xval = best[0]; }
+      if (best) near.push({ s, p: best[0], px: best[1], py: best[2], k: best[3], d: bd });
     });
-    if (!hits.length) return;
-    this.cross = { x: hits[0].px, hits };
+    if (!near.length) return;
+    // always the nearest point, however far the finger is; the other curves join when they have one at (nearly) the same x
+    const main = near.reduce((a, b) => b.d < a.d - 1e-6 ? b : a);
+    for (const h of near) if (Math.abs(h.px - main.px) <= 6) hits.push(h);
+    const key = hits.map(h => h.px.toFixed(1) + ',' + h.py.toFixed(1)).join(';');
+    if (this.cross && this.cross.key === key) return;
+    const xlab = this.data.kind === 'bar' || this.data.categorical ? (this.data.cats[main.k] ?? '') : eng(main.p[0], 5);
+    const lab = this.loc(xlab);
+    this.cross = { x: main.px, hits, key, xlab: lab.length > 22 ? lab.slice(0, 21) + '…' : lab };
     this.draw();
-    const xlab = this.data.kind === 'bar' || this.data.categorical ? (this.data.cats[hits[0].k] ?? '') : eng(hits[0].p[0], 5);
-    const ttl = this.data.xaxis && this.data.xaxis.title ? this.data.xaxis.title : 'x';
-    this.tip.innerHTML = `<b>${escapeHtml(ttl)}: ${escapeHtml(String(xlab))}</b>` + hits.map(h => `<div><i style="background:#${h.s.color}"></i>${escapeHtml(h.s.name || '')}: <b>${eng(h.p[1], 5)}</b></div>`).join('');
+    const ttl = this.data.xaxis && this.data.xaxis.title ? this.data.xaxis.title : '';
+    this.tip.innerHTML = `<b>${ttl ? escapeHtml(ttl) + ': ' : ''}${escapeHtml(lab)}</b>` + hits.map(h => `<div><i style="background:#${h.s.color}"></i>${escapeHtml(h.s.name || '')}: <b>${this.loc(eng(h.p[1], 5))}</b></div>`).join('');
     this.tip.style.display = 'block';
-    const tw = this.tip.offsetWidth, W = this.el.clientWidth;
-    let left = hits[0].px + 12; if (left + tw > W) left = hits[0].px - tw - 12; if (left < 0) left = 0;
-    this.tip.style.left = left + 'px'; this.tip.style.top = '6px';
+    this.place();
+  }
+  // the reading sits right above the chart, the whole width of it, so neither the hand nor the box covers a curve;
+  // without room there (chart at the top of the screen) it goes right below
+  place() {
+    const box = this.el.closest('.sec'); if (box) box.classList.add('reading');
+    const bar = Math.max(0, ...[...document.querySelectorAll('header, #tabs, #keys')].map(e => e.getBoundingClientRect().bottom).filter(b => b < innerHeight / 2));
+    const h = this.tip.offsetHeight, up = this.cv.getBoundingClientRect().top - h - 4 >= bar;
+    this.tip.style.left = '0px'; this.tip.style.top = (up ? -h - 4 : this.cv.offsetHeight + 4) + 'px';
   }
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

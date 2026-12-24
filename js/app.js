@@ -769,14 +769,16 @@ const LAYOUT = {
   ldo: { 9: { units: true, tables: [[5, 6, 9, 2, 7, 7], [12, 13, 15, 2, 7, 7], [18, 19, 26, 2, 7, 7], [29, 30, 32, 2, 7, 7], [35, 36, 39, 2, 7, 7], [42, 43, 47, 2, 7, 7], [50, 51, 57, 2, 7, 7], [0, 60, 62, 2, 4]] },
     10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
   filters: { 1: { hide: [[5, 10, 18, 10]], tables: [[15, 16, 17, 2, 6]] }, 6: { hide: [[5, 6, 11, 6]], tables: [[0, 5, 6, 2, 5]] } },
-  noise: { 3: { tables: [[15, 16, 21, 2, 6]] } },
+  noise: { 3: { tables: [[15, 16, 21, 2, 6]] }, 6: { tables: [[14, 15, 20, 2, 3]] } },
+  mirror: { 6: { tables: [[40, 41, 44, 2, 7]] } },
+  lm7805: { 6: { tables: [[24, 25, 33, 1, 4]] } },
   nbr5410: { 3: { hide: [[16, 7, 16, 7]], tables: [[10, 11, 15, 4, 7], [0, 20, 20, 4, 7]] } },
   lm741: { 2: { tables: [[197, 198, 217, 1, 4]] }, 16: { tables: [[7, 8, 16, 1, 5], [22, 23, 42, 1, 5]] } },
   magreg: { 9: { tables: [[5, 6, 90, 1, 16, 16]] } },
   magaudio: { 9: { tables: [[5, 6, 90, 1, 16, 16]] } },
   tia: { 5: { tables: [[5, 6, 12, 2, 9]] } },
   heatsink: { 12: { tables: [[24, 25, 29, 1, 4]] } },
-  discr: { 2: { tables: [[17, 18, 21, 2, 5]] } },
+  discr: { 2: { tables: [[17, 18, 21, 2, 5]] }, 3: { tables: [[10, 11, 16, 2, 7], [20, 21, 26, 2, 7]] }, 4: { tables: [[14, 15, 20, 2, 7]] } },
 };
 const layoutOf = (B, s) => (LAYOUT[B.id] || {})[s] || {};
 // fields left blank on purpose: the sentence of the sheet that says why stands out above them. rows: [first, last] blank fields;
@@ -928,12 +930,12 @@ function applySeries(B) {
 // ---- units: take "[V]" / "(dB)" out of the label, or infer the SI unit from the quantity name
 const UNIT_TOK = /^(?:[pnµumkMG]?(?:V|A|W|Ω|F|H|Hz|s|VA|Wb|T)|dB|dBm|dBc|°C|K|%|ppm|V\/V|A\/V|A\/W|V\/A|rad\/s|°|°C\/W|K\/W|W\/K|mm²|mm|cm|m|kg|g|Ω\/m|Ω·m|nV\/√Hz|pA\/√Hz|fA\/√Hz|V\/°C|V\/µs|V\/s|A\/m|T|mT|µH|nH|kHz|MHz|GHz)$/;
 // a short text right after a value is its unit only if it looks like one ("Tab 07." is a note)
-function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || (t.length <= 12 && !/\s/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
+function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || /^V (DC|CC|CA|AC)$/.test(t) || (t.length <= 12 && !/\s/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
 // a value whose workbook gives no unit anywhere: tools/unidades.json declares it by label (no guessing from the text)
 const unitGuess = (lab, isTxt) => isTxt ? '' : (window.UNITS || {})[lab.trim()] || '';
 function segUnit(B, sg) {
   let lab = sg.label ? textOf(B, sg.label) : '';
-  if (sg.units.length) return { lab, unit: textOf(B, sg.units[0]) };
+  if (sg.units.length) { const u = textOf(B, sg.units[0]); return { lab, unit: u === 'menu' ? '' : u }; }   // "menu" beside a list is not a unit
   const v = sg.vals[0];
   if (!v) return { lab, unit: '' };
   const code = B.meta.fmts[v.nf] || '';
@@ -945,6 +947,49 @@ function segUnit(B, sg) {
   return { lab, unit: unitGuess(lab, isTxt) };
 }
 
+const NUM_TITLE = /^\d+ · /;
+// a title typed between the rows of a table ("2) NÚCLEO", "B · SATURAÇÃO"): bold or filled, short, not a sentence nor a list entry
+function isSecTitle(B, sg) {
+  if (!sg.textOnly || sg.texts.length !== 1) return false;
+  const c = sg.texts[0], st = B.meta.styles[c.st], t = String(textOf(B, c)).trim();
+  const fill = st.bg && st.bg !== 'FFFFFF' && !INFILL.has(st.bg);
+  if (NUM_TITLE.test(t)) return (st.b || fill) && t.length <= 400;
+  if (t.length > 60 && /[.:] [A-ZÀ-Ý]/.test(t)) return false;
+  return (st.b || fill) && !st.i && t.length > 1 && t.length <= 130 && !/^[•▸▶►→*\-–—\[]/.test(t) && !/[.;:]$/.test(t);
+}
+// such a table becomes one section per title, each with its own table, so every title opens and closes
+function splitTable(B, t) {
+  const at = t.rows.map((sg, i) => i).filter(i => isSecTitle(B, t.rows[i]));
+  if (!at.length) return [t];
+  const out = [], cuts = [...new Set([0, ...at, t.rows.length])];
+  const text = sg => ({ type: 'text', seg: sg, r: sg.r, c1: t.c1, role: 'note' });
+  const title = sg => {   // "4 · TABELA — D a I: perda. A cada carga…": the sentences after the title read as a note under it
+    const x = String(textOf(B, sg.texts[0])).trim(), k = NUM_TITLE.test(x) && x.length > 60 ? x.search(/[.] /) : -1, b = { ...text(sg), role: 'title' };
+    return k < 0 ? [b] : [{ ...b, own: x.slice(0, k) }, { ...text(sg), own: x.slice(k + 1).trim() }];
+  };
+  const note = sg => sg.textOnly && sg.texts.length === 1;
+  const cols = sg => sg.vals.map(v => v.c);
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    let rows = t.rows.slice(cuts[k], cuts[k + 1]);
+    if (at.includes(cuts[k])) out.push(...title(rows.shift()));
+    const post = [];
+    while (rows.length && note(rows[0]) && !(k === 0 && t.hdr.length)) out.push(text(rows.shift()));
+    while (rows.length && note(rows[rows.length - 1])) post.unshift(text(rows.pop()));
+    if (rows.length) {
+      let hdr = [];
+      if (k === 0) hdr = t.hdr;
+      else if (rows.length > 1 && rows[0].textOnly && rows[0].texts.length > 1) hdr = [rows.shift()];
+      else if (t.hdr.length) {   // the columns of the first header still hold here (one per candidate): say them again
+        const hc = t.hdr.flatMap(h => [h.label, ...h.vals, ...h.texts].filter(Boolean).map(c => c.c)).filter(c => c > t.labelCol), has = new Set(rows.flatMap(cols));
+        const n = hc.filter(c => has.has(c)).length;
+        if (n > 1 && n >= hc.length - 2 && !rows.some(sg => sg.textOnly && sg.texts.length > 1) && rows.some(sg => cols(sg).length > 1)) hdr = t.hdr;
+      }
+      out.push({ type: 'table', split: true, rows, hdr, c1: t.c1, c2: t.c2, r: k === 0 ? t.r : rows[0].r, labelCol: t.labelCol });
+    }
+    out.push(...post);
+  }
+  return out;
+}
 function analyze(B, s) {
   const M = sheetModel(B, s);
   const styles = B.meta.styles;
@@ -964,7 +1009,15 @@ function analyze(B, s) {
     return t;
   });
   const inForced = c => forced.some(t => c.c >= t.c1 && c.c <= t.c2 && (c.r === t.h || (c.r >= t.r1 && c.r <= t.r2)));
-  const srcRows = forced.length ? M.rows.map(a => a.filter(c => !inForced(c))).filter(a => a.length) : M.rows;
+  let srcRows = forced.length ? M.rows.map(a => a.filter(c => !inForced(c))).filter(a => a.length) : M.rows;
+  // highlight cards: a filled row of names over a filled row with one result under each ("INDUTÂNCIA L | ESPIRAS N"): name and value
+  const cards = [], bgOf = c => { const x = styles[c.st].bg; return x && x !== 'FFFFFF' ? x : null; };
+  for (let i = 0; i + 1 < srcRows.length; i++) {
+    const a = srcRows[i], v = srcRows[i + 1];
+    if (a.length < 2 || a.length !== v.length || v[0].r !== a[0].r + 1 || !a.every((c, k) => c.c === v[k].c && !c.f && !c.inp && c.k === 'txt' && v[k].f && bgOf(c) && bgOf(c) === bgOf(v[k]) && end(c) === end(v[k])) || !a.some(c => c.m)) continue;
+    a.forEach((c, k) => cards.push({ type: 'item', seg: { label: c, vals: [v[k]], units: [], notes: [], texts: [], c1: c.c, c2: end(c), r: c.r }, r: c.r + k * 0.01, c1: a[0].c }));
+    srcRows = srcRows.filter(x => x !== a && x !== v); i--;
+  }
   // a column of symbols between the name and the value ("Tensão de saída | Vout | 3,3 | V"): the symbol belongs to the name,
   // it is not a unit in front of the value. Recognised when the column repeats the pattern and units sit after the values.
   const symCols = new Set();
@@ -1008,7 +1061,7 @@ function analyze(B, s) {
           cur = { label: c, vals: [], units: [], notes: [], texts: [], c1: c.c, c2: end(c) + (gapVal && !unitThenVal ? 1 : 0), r: c.r };
           segs.push(cur);
           if (unitThenVal && symCols.has(nx.c)) { const t = String(textOf(B, nx)).trim(); if (t !== '-') cur.sym = nx; cur.c2 = end(nx); i++; }
-          else if (unitThenVal) { cur.units.push(nx); i++; cur.preUnit = true; }
+          else if (unitThenVal) { cur.units.push(nx); i++; cur.preUnit = true; cur.c2 = end(nx); }
           continue;
         }
         const cst = B.meta.styles[c.st];
@@ -1030,13 +1083,20 @@ function analyze(B, s) {
     const segs2 = [];
     for (const sg of segs) {
       const allStr = !sg.textOnly && sg.vals.length >= 2 && sg.vals.every(v => !v.inp && typeof (v.f ? B.v(v.id) : B.consts.get(v.id)) === 'string');
-      if (allStr && sg.vals.length > 3) {
+      const bg0 = c => styles[c.st].bg || '', verdicts = allStr && sg.vals.length > 3 && sg.label && bg0(sg.label) !== bg0(sg.vals[0]);   // "Situação | APROVADO | REPROVADO…": a row of results
+      if (verdicts) segs2.push(sg);
+      else if (allStr && sg.vals.length > 3) {
         // a row of computed captions (e.g. candidate names) behaves like a header row
-        segs2.push({ textOnly: true, texts: [...(sg.label ? [sg.label] : []), ...sg.vals, ...sg.units, ...sg.notes].sort((a, b) => a.c - b.c), c1: sg.c1, c2: sg.c2, r: sg.r, vals: [], units: [], notes: [] });
+        segs2.push({ textOnly: true, texts: [...(sg.label ? [sg.label] : []), ...sg.vals, ...sg.units, ...sg.notes].sort((a, b) => a.c - b.c), c1: sg.c1, c2: sg.c2, r: sg.r, vals: [], units: [], notes: [], capRow: true });
       } else if (allStr) {
         if (sg.label) segs2.push({ textOnly: true, texts: [sg.label], c1: sg.label.c, c2: sg.label.c, r: sg.r, vals: [], units: [], notes: [] });
         for (const v of sg.vals) segs2.push({ label: null, vals: [v], units: [], notes: [], texts: [], c1: v.c, c2: v.c, r: v.r });
       } else segs2.push(sg);
+    }
+    // "Critério | Unid. | <six computed names>": the typed captions and the computed ones are one header row
+    for (let i = segs2.length - 1; i > 0; i--) {
+      const a = segs2[i - 1], b = segs2[i];
+      if (b.capRow && a.textOnly && b.c1 - a.c2 <= 1 && styles[a.texts[0].st].bg === styles[b.texts[0].st].bg && !a.texts.some(x => x.m)) { a.texts.push(...b.texts); a.c2 = b.c2; a.capRow = true; segs2.splice(i, 1); }
     }
     segsByRow.push(segs2);
   }
@@ -1075,6 +1135,14 @@ function analyze(B, s) {
           for (const h of hs) { const hb = blocks.indexOf(h.block); if (hb >= 0) blocks.splice(hb, 1); h.used = true; if (h._src) h._src.used = true; }
           hdr = { textOnly: true, texts: hs.flatMap(h => h.texts), c1: hs[0].c1, c2: hs[hs.length - 1].c2, r: hs[0].r, vals: [], units: [], notes: [] };
         }
+        // the names of the first row may be cut from its numbers ("EE 20/10/6 | Ferrite EE" · "N87 | 2000 | …"): same row, same header
+        const pv = segs[segs.indexOf(sg) - 1];
+        if (hdr && pv && pv.textOnly && !pv.used && pv.block && sg.c1 - pv.c2 <= 1 && hdr.c1 <= pv.c1) {
+          const hb = blocks.indexOf(pv.block); if (hb >= 0) blocks.splice(hb, 1);
+          if (sg.label) sg.units.unshift(sg.label);
+          sg.label = pv.texts[0]; sg.units.unshift(...pv.texts.slice(1)); sg.c1 = pv.c1; pv.used = true;
+          const np = newPending.indexOf(pv); if (np >= 0) newPending.splice(np, 1);
+        }
         const t ={ type: 'table', rows: [], hdr: hdr ? [hdr] : [], c1: Math.min(sg.c1, hdr ? hdr.c1 : 99999), c2: Math.max(sg.c2, hdr ? hdr.c2 : 0), r: hdr ? hdr.r : sg.r, labelCol: sg.label ? sg.label.c : (hdr ? hdr.c1 : sg.c1) };
         if (hdr) { hdr.used = true; const hb = blocks.indexOf(hdr.block); if (hb >= 0) blocks.splice(hb, 1); }
         t.rows.push(sg); sg.used = true; open.push(t); touched.add(t); blocks.push(t); continue;
@@ -1090,8 +1158,9 @@ function analyze(B, s) {
     pendingHdr = newPending;
   }
   // header row of a table can't stay as text block too
-  const bl = blocks.filter(b => !(b.seg && b.seg.used));
-  for (const b of bl) if (b.type === 'table') { b.r = Math.min(b.r, ...b.rows.map(x => x.r)); b.c1 = Math.min(b.c1, ...b.rows.map(x => x.c1)); }
+  const bl = blocks.filter(b => !(b.seg && b.seg.used)).flatMap(b => b.type === 'table' ? splitTable(B, b) : [b]);
+  for (const b of bl) if (b.type === 'table' && b.split) { if (!b.hdr.length || b.hdr[0].r > b.r - 2) b.r = Math.min(b.r, b.rows[0].r); } else if (b.type === 'table') { b.r = Math.min(b.r, ...b.rows.map(x => x.r)); b.c1 = Math.min(b.c1, ...b.rows.map(x => x.c1)); }
+  bl.push(...cards);
   for (const t of forced) { t.r = t.r1 + 0.5; bl.push(t); }   // after what the sheet has beside its first row
   // charts
   (B.meta.charts || []).forEach((ch, i) => { if (ch.s === s) bl.push({ type: 'chart', ch, idx: i, r: ch.row, c1: ch.col }); });
@@ -1099,12 +1168,15 @@ function analyze(B, s) {
   for (const b of bl) {
     if (b.type !== 'text') continue;
     const c = b.seg.texts[0], st = styles[c.st];
-    const txt = b.seg.texts.map(x => textOf(B, x)).join('  ');
+    const txt = b.own || b.seg.texts.map(x => textOf(B, x)).join('  ');
     const fill = st.bg && st.bg !== 'FFFFFF' && !INFILL.has(st.bg);
     b.txt = txt;
-    b.isHdr = (st.b || fill) && txt.length <= 140 && b.seg.texts.length <= 2;
+    b.isHdr = b.role ? b.role === 'title' : (st.b || fill) && txt.length <= 140 && b.seg.texts.length <= 2 && !(!st.b && st.bg === 'F2F2F2' && b.r > 3);   // plain text on pale grey: an explanation
     b.st = st;
   }
+  // titles side by side, each over its own table: every title goes right before its table
+  for (const b of bl) if (b.type === 'text' && b.isHdr && bl.some(x => x !== b && x.type === 'text' && x.isHdr && x.r === b.r)) b.side = bl.find(t => t.type === 'table' && t.c1 === b.c1 && t.r > b.r && t.r <= b.r + 2);
+  for (const b of bl) if (b.side) { b.r += b.c1 * 1e-4; b.side.r = b.r + 5e-5; }
   // ---------- bands (side-by-side column blocks)
   const colCount = {};
   for (const b of bl) if (b.type === 'item' && b.seg.label) colCount[b.c1] = (colCount[b.c1] || 0) + 1;
@@ -1143,7 +1215,7 @@ function analyze(B, s) {
   // ---------- unlabeled helper tables -> aux
   for (const b of bl) if (b.type === 'table') {
     const anyText = b.hdr.length || b.rows.some(r => r.label || r.textOnly || r.units.length || r.notes.length);
-    b.aux = !anyText && !b.rows.some(r => r.vals.some(v => v.inp));
+    b.aux = !b.split && !anyText && !b.rows.some(r => r.vals.some(v => v.inp));
   }
   return varFilter(B, s, bl);
 }
@@ -1956,7 +2028,7 @@ function renderSheet() {
   // inputs stay where the sheet puts them (no "Inputs first" regrouping)
   const split = false;
   const serHdr = gr => hasSeries(B) && gr.hdr && /\bE(12|24)\b/.test(gr.hdr.txt);
-  const noteHtml = t => isLongTxt(t) ? `<div class="note rt">${richText(t)}</div>` : `<div class="note">${inl(t)}</div>`;
+  const noteHtml = t => /\d\/\d = /.test(t) ? `<div class="note">${escSup(t)}</div>` : isLongTxt(t) ? `<div class="note rt">${richText(t)}</div>` : `<div class="note">${inl(t)}</div>`;
   const emit = (list, hdr, ck) => {
     let open = false;
     const openSec = () => { if (!open) { out.push(`<div class="sec${hdr ? ' cl' : ''}${hdr && coll.has(ck) ? ' coll' : ''}"${hdr ? ` data-ck="${esc(ck)}"` : ''}>`); if (hdr) out.push(hdr); hdr = null; open = true; } };
@@ -2035,6 +2107,7 @@ function renderSheet() {
     }
   } else {
     for (const gr of groups) {
+      if (!gr.items.length && gr.hdr && gr !== banner && /:( |$)/.test(gr.hdr.txt)) { out.push(`<div class="note loose">${inl(gr.hdr.txt)}</div>`); continue; }   // "Total: 24 transistores…" is a line of text
       if (!gr.items.length && gr.hdr && gr !== banner) { out.push(`<div class="sec">${hdrHtml(gr).replace(chev, '')}</div>`); continue; }
       emit(gr.items, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');
     }

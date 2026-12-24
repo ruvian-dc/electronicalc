@@ -764,9 +764,9 @@ function cellLabel(B, c) {
 // ------------------------------------------------------------------ sheet layout analysis
 // sheets whose layout the reader cannot guess (the same cells in PT and EN). hide: helper cells of the formulas, with no name
 // beside them; tables: [header row or 0, first row, last row, first column, last column, column of long notes],
-// read as one table, blank columns and all
+// read as one table, blank columns and all; units: every row has its own unit, carried by the number format of its cells
 const LAYOUT = {
-  ldo: { 9: { tables: [[5, 6, 9, 2, 7, 7], [12, 13, 15, 2, 7, 7], [18, 19, 26, 2, 7, 7], [29, 30, 32, 2, 7, 7], [35, 36, 39, 2, 7, 7], [42, 43, 47, 2, 7, 7], [50, 51, 57, 2, 7, 7], [0, 60, 62, 2, 4]] },
+  ldo: { 9: { units: true, tables: [[5, 6, 9, 2, 7, 7], [12, 13, 15, 2, 7, 7], [18, 19, 26, 2, 7, 7], [29, 30, 32, 2, 7, 7], [35, 36, 39, 2, 7, 7], [42, 43, 47, 2, 7, 7], [50, 51, 57, 2, 7, 7], [0, 60, 62, 2, 4]] },
     10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
   filters: { 1: { hide: [[5, 10, 18, 10]], tables: [[15, 16, 17, 2, 6]] }, 6: { hide: [[5, 6, 11, 6]], tables: [[0, 5, 6, 2, 5]] } },
   noise: { 3: { tables: [[15, 16, 21, 2, 6]] } },
@@ -779,6 +779,28 @@ const LAYOUT = {
   discr: { 2: { tables: [[17, 18, 21, 2, 5]] } },
 };
 const layoutOf = (B, s) => (LAYOUT[B.id] || {})[s] || {};
+// fields left blank on purpose: the sentence of the sheet that says why stands out above them. rows: [first, last] blank fields;
+// msg: [row, col] of the sentence; it takes the place of its own row while the fields are blank
+const WHY_BLANK = { ldo: { 8: { rows: [18, 20], col: 4, msg: [21, 4] } } };
+const whyOf = (B, s) => (WHY_BLANK[B.id] || {})[s] || null;
+const whyOn = (B, s, W) => B.v(XL.cid(s, W.rows[0], W.col)) === '';
+function whyHtml(B, s, sg) {   // goes right before the first of the blank fields
+  const W = whyOf(B, s), v = sg.vals[0];
+  return W && v && v.r === W.rows[0] ? `<div class="why" role="note" hidden>${icon(IC.info)}<span></span></div>` : '';
+}
+function whyFill(B, root) {
+  const W = whyOf(B, calc.s), el = W && root.querySelector('.why');
+  if (!el) return;
+  const on = whyOn(B, calc.s, W), row = (r, c) => { const x = root.querySelector(`[data-cid="${XL.cid(calc.s, r, c)}"]`); return x && x.closest('.it'); };
+  el.hidden = !on;
+  el.querySelector('span').textContent = on ? fixTxt(B, String(B.v(XL.cid(calc.s, W.msg[0], W.msg[1])))) : '';
+  const m = row(W.msg[0], W.msg[1]); if (m) m.hidden = on;
+  for (let r = W.rows[0]; r <= W.rows[1]; r++) {
+    const it = row(r, W.col); if (!it) continue;
+    it.classList.toggle('na', on);
+    if (on) { it.querySelector('.v').textContent = '—'; const u = it.querySelector('.u'); if (u) u.textContent = ''; }
+  }
+}
 function sheetModel(B, s) {
   const sh = B.meta.sheets[s];
   if (sh._model) return sh._model;
@@ -1448,8 +1470,13 @@ function bindSeries(root, inSheet) {
 
 // ---- long texts (how-to tabs, notes): steps, bullets, short headings and paragraphs instead of one big cell
 // prose with its equations typeset (js/math.js); display = false keeps a whole-line equation inline (labels)
-function inl(s, display) { return window.MathText ? MathText.mathify(s, inlPlain, display) : inlPlain(s); }
-const mathLab = s => window.MathText ? MathText.mathify(s, esc, false) : esc(s);
+// names the sheets type without a subscript, in the formulas shown as text: Tj = Ta + Pd × θJA → T_j = T_a + P_d × θ_JA
+const SUBS = [[/\bTj = Ta \+ Pd × θJA, (com|with maximum) Vin\b/g, 'T_j = T_a + P_d × θ_JA\n$1 V_in'], [/\bPd = \(Vin - Vout\) x Iout\b/g, 'P_d = (V_in − V_out) × I_out'],
+  [/\bVfix \+ Iout x Req\b/g, 'V_fix + I_out × R_eq'], [/θJA\b/g, 'θ_JA']];
+const subIdx = s => typeof s === 'string' ? SUBS.reduce((t, [re, to]) => t.replace(re, to), s) : s;
+const cellTxt = s => { const t = subIdx(s); return t === s ? escSup(s) : mathLab(t); };   // table text: typeset only where a subscript was missing
+function inl(s, display) { s = subIdx(s); return window.MathText ? MathText.mathify(s, inlPlain, display) : inlPlain(s); }
+const mathLab = s => { s = subIdx(s); return window.MathText ? MathText.mathify(s, esc, false) : esc(s); };
 function inlPlain(s) {
   return esc(s).replace(/&quot;([^&]{2,110}?)&quot;/g, '<q>$1</q>').replace(/“([^”]{2,110}?)”/g, '<q>$1</q>')
     .replace(/(https?:\/\/[^\s)<]*[^\s)<.,;:!?])/g, '<a class="url" href="$1" target="_blank" rel="noopener">$1</a>');
@@ -1936,7 +1963,7 @@ function renderSheet() {
     const close = () => { if (open) { out.push('</div>'); open = false; } };
     for (const b of list) {
       if (b.type === 'text') { if (open || hdr) { openSec(); out.push(noteHtml(b.txt)); } else out.push(isLongTxt(b.txt) ? `<div class="sec rtc">${richText(b.txt)}</div>` : `<div class="note loose">${inl(b.txt)}</div>`); continue; }
-      if (b.type === 'item') { openSec(); out.push(renderItem(B, b.seg)); continue; }
+      if (b.type === 'item') { openSec(); out.push(whyHtml(B, s, b.seg) + renderItem(B, b.seg)); continue; }
       if (b.type === 'table') { openSec(); out.push(renderTable(B, b)); continue; }
       if (b.type === 'chart') { openSec(); out.push(`<div class="chart" data-ch="${b.idx}"><div class="ct"></div><div class="cb"></div></div>`); }
     }
@@ -2220,11 +2247,11 @@ function renderTable(B, t) {
       const st = B.meta.styles[c.st];
       if (isHdr || sg.textOnly) {
         const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
-        h += `<th${sty}>${escSup(textOf(B, c))}</th>`; continue;
+        h += `<th${sty}>${cellTxt(textOf(B, c))}</th>`; continue;
       }
       if (c.inp) { const ih = inputHtml(B, c, 'ti', [rowLab, colHdr[col]].map(x => String(x || '').trim()).filter(Boolean).join(', ')), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
-      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${escSup(textOf(B, c))}${nt ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
-      if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${escSup(textOf(B, c))}${comment(B, c)}</td>`; continue; }
+      if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${cellTxt(textOf(B, c))}${nt ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
+      if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${cellTxt(textOf(B, c))}${comment(B, c)}</td>`; continue; }
       const k = cellRef(B, c, 'out');
       h += `<td data-k="${k}"${colHdr[col] ? ` data-hu="${esc(colHdr[col].trim())}"` : ''}></td>`;
     }
@@ -2558,11 +2585,13 @@ function fillRefs(B, root) {
     // the unit a table cell is in: its column header or row label ending in "(Ω)" / "[V]"; only an unprefixed one, as the cell shows the prefix letter alone
     let tu = '';
     if (ref.mode === 'out' && el.tagName === 'TD') { const tr = el.closest('tr'), hm = s => (String(s || '').trim().match(/[(\[]\s*([^()\[\]]{1,4}?)\s*[)\]]\s*i?$/) || [])[1]; tu = hm(el.dataset.hu) || (tr && tr.cells[0] !== el ? hm(tr.cells[0].textContent) : '') || ''; const mm = tu.match(SI_UNIT); if (!mm || mm[1]) tu = ''; }
+    const own = ref.mode === 'out' && el.tagName === 'TD' && layoutOf(B, calc.s).units ? fmtLit(B, c.nf) : '';
+    if (SI_UNIT.test(own)) tu = own;
     const si = ref.mode === 'out' && (u || tu) ? engSI(B, v, c.nf, u ? u.dataset.unit.trim() : tu) : fmtSI(B, v, c.nf);
     let txt = si.pre ? si.num + ' ' + si.pre : si.num;
     // avoid "12.3 mV mV" when the number format already carries the unit; SI prefix joins the unit
     if (u) { const [t, ut] = splitUnit(B, c.nf, si, u.dataset.unit.trim()); txt = t; u.innerHTML = escSup(ut); u.hidden = false; }
-    if (ref.mode !== 'grid' && el.tagName === 'TD' && si.pre) txt = si.num + ' ' + si.pre;
+    if (ref.mode !== 'grid' && el.tagName === 'TD' && (si.pre || own && si.u)) txt = si.num + ' ' + (own && si.u || si.pre);
     // a formula error reads as words, not "#DIV/0!" (NA() stays a chart gap)
     const errSc = XL.isErr(v) && v.c !== '#N/A' ? 'warn' : null;
     if (errSc) { txt = v.c === '#DIV/0!' ? T('divZero') : T('undef'); if (u) u.textContent = ''; }
@@ -2570,7 +2599,7 @@ function fillRefs(B, root) {
     if (el.tagName === 'TD') {
       // the column header already names the unit ("UA (W/K)"): don't repeat it in every cell
       const lit = fmtLit(B, c.nf), hu = el.dataset.hu;
-      if (lit && hu && !si.pre && hu.includes(lit) && txt.endsWith(lit)) txt = txt.slice(0, -lit.length).trim();
+      if (lit && hu && !own && !si.pre && hu.includes(lit) && txt.endsWith(lit)) txt = txt.slice(0, -lit.length).trim();
       // NA() only leaves a gap in a chart series
       if (v && v.c === '#N/A') txt = '—';
       if (v === 0 && el.closest('tr[data-lr]')) txt = '0';   // "no resistor needed" reads as a plain zero, not 0,0000
@@ -2591,6 +2620,7 @@ function fillRefs(B, root) {
       el.innerHTML = `<span class="badge ${sc}">${esc(txt)}</span>`;
     } else if (String(txt).includes('^')) el.innerHTML = escSup(txt); else el.textContent = txt;
   });
+  whyFill(B, root);
 }
 function refresh() {
   const B = calc.B;
@@ -2757,7 +2787,7 @@ function reportSheet(B, s) {
         out.push(`<section><h3${bg ? ` style="background:${bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : ''}>${mathLab(b.txt)}</h3>`); open = true; continue;
       }
       if (b.type === 'text') { if (b.txt.length <= 260) out.push(`<p class="rn">${inl(b.txt)}</p>`); continue; }
-      if (b.type === 'item') { out.push(renderItem(B, b.seg)); continue; }
+      if (b.type === 'item') { out.push(whyHtml(B, s, b.seg) + renderItem(B, b.seg)); continue; }
       if (b.type === 'table' && !b.aux) { out.push(renderTable(B, b)); continue; }
       if (b.type === 'chart') out.push(chartImg(B, B.meta.charts[b.idx]));
     }
@@ -2768,7 +2798,7 @@ function reportSheet(B, s) {
     div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
     div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
     div.querySelectorAll('.seg.vs').forEach(e => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = e.dataset.cur; e.replaceWith(b); });
-    div.querySelectorAll('tr[data-lr][hidden]').forEach(tr => tr.remove());
+    div.querySelectorAll('tr[data-lr][hidden], .why[hidden], .it[hidden]').forEach(e => e.remove());
     div.querySelectorAll('tr.x').forEach(tr => { tr.hidden = false; tr.classList.remove('x'); });
     div.querySelectorAll('.cmt, button, tr.addpt, .more, .lch, .dev[hidden], span[hidden]').forEach(e => e.remove());
     div.querySelectorAll('small.clip').forEach(e => e.classList.remove('clip'));
@@ -2847,6 +2877,7 @@ h3{font-size:10pt;margin:8px 0 2px;padding:3px 7px;border-radius:4px;background:
 .it .lb{flex:1;min-width:0}.it .lb small{display:block;font-size:8pt;color:#6b7480}
 .it .vv{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .it.res{background:#EAF6EC;font-weight:600}.it.wide{flex-wrap:wrap}.it.wide .vv{white-space:normal}
+.why{display:flex;align-items:center;gap:7px;margin:5px 7px;padding:5px 9px;border-left:3px solid #2e8b45;border-radius:4px;background:#d9f2de;color:#17552a;font-weight:700;break-inside:avoid}.why svg{width:14px;height:14px;flex:none;fill:currentColor}
 .u{color:#5b6573;margin-left:3px}
 .pw{display:inline}
 b.iv{background:#FFF6D9;border:1px solid #E8C55A;border-radius:3px;padding:0 5px;font-weight:600}

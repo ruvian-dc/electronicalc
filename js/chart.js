@@ -62,7 +62,7 @@ class Chart {
       if (!s.name) return;
       const b = document.createElement('span');
       b.className = 'ch-li' + (this.hidden.has(i) ? ' off' : '');
-      b.innerHTML = `<i style="background:#${s.color}"></i>${escapeHtml(s.name)}`;
+      b.innerHTML = `<i style="background:#${s.color}"></i>${escapeHtml(s.name).replace(/θJA\b/g, 'θ<sub>JA</sub>')}`;
       b.onclick = () => { this.hidden.has(i) ? this.hidden.delete(i) : this.hidden.add(i); this.buildLegend(); this.draw(); };
       this.legend.appendChild(b);
     });

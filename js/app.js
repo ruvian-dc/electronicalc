@@ -1883,7 +1883,11 @@ function renderSheet() {
   const infoOnly = !blocks.some(b => b.type === 'item' || b.type === 'table' || b.type === 'chart');
   const isDoc = docMode(B, s, blocks);
   const banner = !infoOnly && !isDoc && firstH && firstH.hdr.st.bg && isDark(firstH.hdr.st.bg) ? firstH : null;
-  if (banner) out.push(`<div class="banner" style="${hdrStyle(banner.hdr.st)}">${esc(banner.hdr.txt)}</div>`);
+  // the title strip is not shown: the bar and the tab already name the screen. The subtitle strip(s) under it read as plain text
+  if (banner) {
+    const isStrip = (gr, k) => gr && gr.hdr && (k === 0 || (gr.items.every(b => b.type === 'text') && /[.!?]$/.test(gr.hdr.txt.trim()) && gr.hdr.txt.length >= 30));
+    for (let k = 0, i = groups.indexOf(banner) + 1; !(k === 0 && banner.items.some(b => b.type !== 'text')) && isStrip(groups[i], k); k++, i++) { const gr = groups[i]; gr.items.unshift(gr.hdr); gr.hdr = null; }
+  }
   const isInp = b => b.type === 'item' && b.seg.vals.some(v => v.inp);
   const nIn = blocks.filter(isInp).length;
   const nOut = blocks.filter(b => (b.type === 'item' && !isInp(b)) || (b.type === 'table' && !b.aux) || b.type === 'chart').length;

@@ -762,17 +762,34 @@ function cellLabel(B, c) {
 }
 
 // ------------------------------------------------------------------ sheet layout analysis
+// sheets whose layout the reader cannot guess (the same cells in PT and EN). hide: helper cells of the formulas, with no name
+// beside them; tables: [header row or 0, first row, last row, first column, last column, column of long notes],
+// read as one table, blank columns and all
+const LAYOUT = {
+  ldo: { 10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
+  filters: { 1: { hide: [[5, 10, 18, 10]], tables: [[15, 16, 17, 2, 6]] }, 6: { hide: [[5, 6, 11, 6]], tables: [[0, 5, 6, 2, 5]] } },
+  noise: { 3: { tables: [[15, 16, 21, 2, 6]] } },
+  nbr5410: { 3: { hide: [[16, 7, 16, 7]], tables: [[10, 11, 15, 4, 7], [0, 20, 20, 4, 7]] } },
+  lm741: { 2: { tables: [[197, 198, 217, 1, 4]] }, 16: { tables: [[7, 8, 16, 1, 5], [22, 23, 42, 1, 5]] } },
+  magreg: { 9: { tables: [[5, 6, 90, 1, 16, 16]] } },
+  magaudio: { 9: { tables: [[5, 6, 90, 1, 16, 16]] } },
+  tia: { 5: { tables: [[5, 6, 12, 2, 9]] } },
+  heatsink: { 12: { tables: [[24, 25, 29, 1, 4]] } },
+  discr: { 2: { tables: [[17, 18, 21, 2, 5]] } },
+};
+const layoutOf = (B, s) => (LAYOUT[B.id] || {})[s] || {};
 function sheetModel(B, s) {
   const sh = B.meta.sheets[s];
   if (sh._model) return sh._model;
   const hc = new Set(sh.hc), hr = new Set(sh.hr);
+  const hidden = layoutOf(B, s).hide || [];
   const merges = {};
   for (const m of sh.merges) merges[m[0] + ',' + m[1]] = m;
   const rows = new Map();
   for (const c of sh.cells) {
     const [r, col, st, nf, v0, inp] = c;
     const v = v0 === '\u0001f' ? 'f' : v0;   // a literal text "f" (escaped: 'f' marks a formula)
-    if (hr.has(r) || hc.has(col)) continue;
+    if (hr.has(r) || hc.has(col) || hidden.some(h => r >= h[0] && col >= h[1] && r <= h[2] && col <= h[3])) continue;
     // the Principal/Main tab opens with the name of the workbook in A1: the app title already says it
     if (r === 1 && col === 1 && typeof v0 === 'string' && !inp && /^(Principal|Main)$/.test(sh.name)) continue;
     const isF = v0 === 'f';
@@ -912,12 +929,25 @@ function analyze(B, s) {
   const end = x => x.m ? x.m[3] : x.c;
   // kinds (right to left so 'next' is known)
   for (const row of M.rows) for (let i = row.length - 1; i >= 0; i--) { const nx = row[i + 1]; row[i].k = kindOf(B, row[i], nx && nx.c - end(row[i]) <= 1 ? nx : null); }
+  // the tables declared in LAYOUT leave the rows before anything is guessed
+  const forced = (layoutOf(B, s).tables || []).map(([h, r1, r2, c1, c2, nc]) => {
+    const t = { type: 'table', forced: true, hdr: [], rows: [], h, r1, r2, c1, c2, labelCol: c1 };
+    for (const row of M.rows) {
+      const r = row[0].r; if (r !== h && (r < r1 || r > r2)) continue;
+      const cs = row.filter(c => c.c >= c1 && c.c <= c2 && (c.inp || c.f || String(textOf(B, c)).trim())); if (!cs.length) continue;
+      const sg = { label: null, vals: [], units: [], notes: [], texts: [], c1, c2, r };
+      if (r === h) { sg.textOnly = true; sg.texts = cs; t.hdr.push(sg); } else { sg.label = cs[0].c === c1 ? cs[0] : null; sg.vals = cs.filter(c => c !== sg.label && c.c !== nc); sg.notes = cs.filter(c => c.c === nc); t.rows.push(sg); }
+    }
+    return t;
+  });
+  const inForced = c => forced.some(t => c.c >= t.c1 && c.c <= t.c2 && (c.r === t.h || (c.r >= t.r1 && c.r <= t.r2)));
+  const srcRows = forced.length ? M.rows.map(a => a.filter(c => !inForced(c))).filter(a => a.length) : M.rows;
   // a column of symbols between the name and the value ("Tensão de saída | Vout | 3,3 | V"): the symbol belongs to the name,
   // it is not a unit in front of the value. Recognised when the column repeats the pattern and units sit after the values.
   const symCols = new Set();
   {
     const cand = new Map(), withUnit = new Map();
-    for (const row of M.rows) for (let i = 1; i + 1 < row.length; i++) {
+    for (const row of srcRows) for (let i = 1; i + 1 < row.length; i++) {
       const a = row[i - 1], c = row[i], v = row[i + 1], u = row[i + 2];
       if (a.k !== 'txt' || c.k !== 'txt' || v.k === 'txt' || c.m || c.c - end(a) !== 1 || v.c - c.c !== 1) continue;
       const t = String(textOf(B, c)).trim();
@@ -932,14 +962,14 @@ function analyze(B, s) {
   const gapCols = new Set();
   {
     const cand = new Map();
-    for (const row of M.rows) if (row.length >= 2) {
+    for (const row of srcRows) if (row.length >= 2) {
       const a = row[0], v = row[1];   // only the first cell of a row is a name; a note further right is not
       const w = row[2];   // a single value per row (a unit or note may follow); a row of several values is a table
       if (a.k === 'txt' && v.k !== 'txt' && !a.m && v.c - end(a) === 2 && !(w && w.k !== 'txt' && w.c - end(v) === 1) && String(textOf(B, a)).trim()) cand.set(a.c, (cand.get(a.c) || 0) + 1);
     }
     for (const [col, n] of cand) if (n >= 4) gapCols.add(col);
   }
-  for (const row of M.rows) {
+  for (const row of srcRows) {
     const segs = []; let cur = null;
     for (let i = 0; i < row.length; i++) {
       const c = row[i], nx = row[i + 1], nx2 = row[i + 2];
@@ -1039,6 +1069,7 @@ function analyze(B, s) {
   // header row of a table can't stay as text block too
   const bl = blocks.filter(b => !(b.seg && b.seg.used));
   for (const b of bl) if (b.type === 'table') { b.r = Math.min(b.r, ...b.rows.map(x => x.r)); b.c1 = Math.min(b.c1, ...b.rows.map(x => x.c1)); }
+  for (const t of forced) { t.r = t.r1 + 0.5; bl.push(t); }   // after what the sheet has beside its first row
   // charts
   (B.meta.charts || []).forEach((ch, i) => { if (ch.s === s) bl.push({ type: 'chart', ch, idx: i, r: ch.row, c1: ch.col }); });
   // ---------- classify text blocks into headers / notes
@@ -1055,7 +1086,7 @@ function analyze(B, s) {
   const colCount = {};
   for (const b of bl) if (b.type === 'item' && b.seg.label) colCount[b.c1] = (colCount[b.c1] || 0) + 1;
   let bands = Object.keys(colCount).map(Number).filter(c => colCount[c] >= 3).sort((a, b) => a - b);
-  for (const b of bl) if ((b.type === 'table' || (b.type === 'text' && b.isHdr)) && !bands.includes(b.c1)) {
+  for (const b of bl) if (((b.type === 'table' && !b.forced) || (b.type === 'text' && b.isHdr)) && !bands.includes(b.c1)) {
     // tables / headers far to the right of every band start their own band
     if (bands.length && b.c1 > Math.max(...bands) + 2) bands.push(b.c1);
   }
@@ -1844,6 +1875,15 @@ function zoomView(el, svg) {
   ov.onclick = () => { if (Date.now() - quiet > 450) closeZoom(); };
 }
 function closeZoom() { const ov = zoomView.ov; if (!ov || !ov.isConnected) return false; ov.remove(); zoomView.ov = null; return true; }
+// the title strip of a tab is not shown, on the screen or in the report: the bar and the tab name already say it.
+// The subtitle strip(s) under it read as plain text
+function dropTitle(groups) {
+  const banner = groups.find(x => x.hdr);
+  if (!banner || !banner.hdr.st.bg || !isDark(banner.hdr.st.bg)) return null;
+  const isStrip = (gr, k) => gr && gr.hdr && (k === 0 || (gr.items.every(b => b.type === 'text') && /[.!?]$/.test(gr.hdr.txt.trim()) && gr.hdr.txt.length >= 30));
+  for (let k = 0, i = groups.indexOf(banner) + 1; !(k === 0 && banner.items.some(b => b.type !== 'text')) && isStrip(groups[i], k); k++, i++) { const gr = groups[i]; gr.items.unshift(gr.hdr); gr.hdr = null; }
+  return banner;
+}
 function renderSheet() {
   const { B, s } = calc;
   const body = $('#sheetbody');
@@ -1879,15 +1919,9 @@ function renderSheet() {
     return (bg ? `background:${bg};` : '') + (fg ? `color:${fg};` : (bg ? 'color:#1d232b;' : ''));
   };
   const chev = `<i class="chev">${icon(IC.chev)}</i>`;
-  const firstH = groups.find(x => x.hdr);
   const infoOnly = !blocks.some(b => b.type === 'item' || b.type === 'table' || b.type === 'chart');
   const isDoc = docMode(B, s, blocks);
-  const banner = !infoOnly && !isDoc && firstH && firstH.hdr.st.bg && isDark(firstH.hdr.st.bg) ? firstH : null;
-  // the title strip is not shown: the bar and the tab already name the screen. The subtitle strip(s) under it read as plain text
-  if (banner) {
-    const isStrip = (gr, k) => gr && gr.hdr && (k === 0 || (gr.items.every(b => b.type === 'text') && /[.!?]$/.test(gr.hdr.txt.trim()) && gr.hdr.txt.length >= 30));
-    for (let k = 0, i = groups.indexOf(banner) + 1; !(k === 0 && banner.items.some(b => b.type !== 'text')) && isStrip(groups[i], k); k++, i++) { const gr = groups[i]; gr.items.unshift(gr.hdr); gr.hdr = null; }
-  }
+  const banner = infoOnly || isDoc ? null : dropTitle(groups);
   const isInp = b => b.type === 'item' && b.seg.vals.some(v => v.inp);
   const nIn = blocks.filter(isInp).length;
   const nOut = blocks.filter(b => (b.type === 'item' && !isInp(b)) || (b.type === 'table' && !b.aux) || b.type === 'chart').length;
@@ -2710,8 +2744,11 @@ function reportSheet(B, s) {
     if (!blocks.some(b => b.type === 'item' || b.type === 'table') || docMode(B, s, blocks)) return '';
     const out = []; let open = false;
     const close = () => { if (open) { out.push('</section>'); open = false; } };
-    for (const b of blocks) {
-      if (b.type === 'text' && b.isHdr) {
+    const groups = [{ hdr: null, items: [] }];
+    for (const b of blocks) if (b.type === 'text' && b.isHdr) groups.push({ hdr: b, items: [] }); else groups[groups.length - 1].items.push(b);
+    const banner = dropTitle(groups);
+    for (const b of groups.flatMap(g => g.hdr && g !== banner ? [g.hdr, ...g.items] : g.items)) {
+      if (b.type === 'text' && b.isHdr && groups.some(g => g.hdr === b)) {
         close();
         const st = b.st || {}, bg = st.bg && st.bg !== 'FFFFFF' ? '#' + st.bg : '';
         out.push(`<section><h3${bg ? ` style="background:${bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : ''}>${mathLab(b.txt)}</h3>`); open = true; continue;

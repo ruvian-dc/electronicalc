@@ -2583,6 +2583,8 @@ function fillRefs(B, root) {
       if (typeof v === 'number' && !B.meta.styles[c.st].h) el.style.textAlign = 'right';
       return;
     }
+    // a sentence as a result (a verdict) wraps instead of widening its whole column
+    if (el.tagName === 'TD') el.classList.toggle('sent', typeof v === 'string' && txt.length > 36 && /[a-zà-ú]{4}/i.test(txt));
     if (cf && (cf.bg || cf.fg)) {
       el.innerHTML = `<span class="badge" style="${cf.bg ? 'background:#' + cf.bg + ';' : ''}color:${cf.fg ? '#' + cf.fg : (cf.bg && isDark(cf.bg) ? '#fff' : '#1d232b')}">${esc(txt)}</span>`;
     } else if (sc) {

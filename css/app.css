@@ -211,6 +211,7 @@ table.t th, table.t td { padding: 6px 8px; border-bottom: 1px solid var(--line);
 table.t th { font-weight: 700; text-align: center; white-space: normal; vertical-align: bottom; }
 table.t td:first-child, table.t th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 1; white-space: normal; max-width: 46vw; }
 table.t td.txt { text-align: left; white-space: normal; }
+table.t td.sent { white-space: normal; min-width: 130px !important; max-width: 190px; }
 table.t tr.grp td { font-weight: 700; text-align: left; }
 table.t td.in { background: var(--in-bg); }
 table.t td.in input, table.t td.in select { width: 100%; min-width: 70px; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--fg); text-align: right; outline: none; padding: 2px 0; height: auto; border-radius: 0; box-shadow: none; display: block; position: static; }

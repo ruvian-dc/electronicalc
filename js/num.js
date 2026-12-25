@@ -59,7 +59,8 @@ function digits(t) {
 // { cell: true }: typed with the field's own (non-SI) unit; { empty } or { err }
 function parse(raw, o) {
   o = o || {};
-  let s = String(raw == null ? '' : raw).trim().replace(/[−–]/g, '-').replace(/\s+/g, '');
+  let s = String(raw == null ? '' : raw).trim().replace(/[−–]/g, '-').replace(/\s+/g, '')
+    .replace(/[×x*]10\^?([⁻-]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d+)/, (w, n, d) => 'e' + (n ? '-' : '') + d.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)));
   if (!s) return { empty: true };
   const u = normUnit(o.unit), si = siOf(u), bad = { err: X[lang].fmt };
   // 4k7, 2n2F, 4R7, 3V3: the letter stands where the decimal mark would be

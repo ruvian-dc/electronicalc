@@ -655,7 +655,27 @@ function alignUnits(root) {
     if (w > 0) us.forEach(u => u.style.minWidth = Math.ceil(w) + 'px');
   }
 }
+// "1,60E-19" → "1,6×10⁻¹⁹"; a complex number's parts with at most 6 digits
+const SUPD = e => (e < 0 ? '⁻' : '') + String(Math.abs(e)).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+function sciTxt(B, v, dig) {
+  const [m, e] = v.toExponential(Math.min(dig, 12)).split('e'), s = String(+m);
+  return (B.lang === 'pt' ? s.replace('.', ',') : s) + '×10' + SUPD(+e);
+}
+const CPLX = /^([+-]?\d+(?:[.,]\d+)?(?:E[+-]?\d+)?)([+-]\d+(?:[.,]\d+)?(?:E[+-]?\d+)?)([ij])$/i;
+function cplxTxt(B, s) {
+  const m = CPLX.exec(s.trim()); if (!m || s.length < 16) return s;
+  const [a, b] = [m[1], m[2]].map(x => +x.replace(',', '.')), one = x => { const y = +x.toPrecision(6), z = Math.abs(y); return z !== 0 && (z < 1e-4 || z >= 1e7) ? sciTxt(B, y, 5) : B.lang === 'pt' ? String(y).replace('.', ',') : String(y); };
+  return one(a) + (b < 0 ? '−' : '+') + one(Math.abs(b)) + m[3];
+}
 function fmtSI(B, v, nf) {
+  const r = fmtRaw(B, v, nf);
+  if (typeof v === 'number' && isFinite(v) && /\dE[+-]?\d/i.test(r.num)) {
+    const sec = XL.getFmt(B.meta.fmts[nf])[0], lit = fmtLit(B, nf);
+    r.num = (v === 0 ? '0' : sciTxt(B, v, sec && sec.sci ? Math.max(2, sec.decPh.length) : 4)) + (lit ? ' ' + lit : '');
+  } else if (typeof r.num === 'string' && /[ij]$/.test(r.num)) r.num = cplxTxt(B, r.num);
+  return r;
+}
+function fmtRaw(B, v, nf) {
   const code = B.meta.fmts[nf];
   if (typeof v === 'number' && code && /E[+-]/i.test(code) && isFinite(v) && v !== 0) {
     const sec = XL.getFmt(code)[0];
@@ -699,7 +719,7 @@ function engSI(B, v, nf, un) {
   let e = Math.floor(Math.log10(a) / 3) * 3;
   if (e < -15 || e > 12) return si;
   // as many significant digits as the workbook's format showed (3 to 6), trailing zeros dropped
-  const dg = String(si.num).replace(/[eE][+-]?\d+/, '').replace(/\D/g, '').replace(/^0+/, '').length;
+  const dg = String(si.num).replace(/[eE][+-]?\d+|×10.*/, '').replace(/\D/g, '').replace(/^0+/, '').length;
   const sig = Math.max(3, Math.min(6, dg || 3));
   let ms = +(v * Math.pow(10, own - e)).toPrecision(sig);
   if (Math.abs(ms) >= 1000 && e < 12) { e += 3; ms = +(v * Math.pow(10, own - e)).toPrecision(sig); }
@@ -901,6 +921,10 @@ function fixTxt(B, s) {
   if (B.lang === 'pt') s = fixPT(s);
   s = appWord(B, s);
   if (B._ser && B._ser !== 'E24') s = s.replace(/\bE24\b/g, B._ser);
+  // the how-to text explains the choice instead of naming one series (the workbooks only have E24)
+  if (B._ser && /E(12|24)/.test(s)) s = s.replace(/Valor comercial(?: mais próximo)? \(E\d+\): a \S+ sugere o valor (?:comercial )?E\d+ mais próximo para ([^.]+)\./, 'Valor comercial mais próximo: a calculadora sugere o valor mais próximo da série escolhida, E12 ou E24, para $1. Para trocar de série, use os botões E12 e E24 no título dessa seção ou o menu ⋮.')
+    .replace(/Nearest standard value \(E\d+\): the \S+ suggests the closest E\d+ commercial value for ([^.]+)\./, 'Nearest standard value: the calculator suggests the closest value of the chosen series, E12 or E24, for $1. To change the series, use the E12 and E24 buttons in the title of that section or the ⋮ menu.');
+  s = s.replace(/(abaixo de|below) 1E(\d+)\b/g, (w, q, e) => q + ' 10' + SUPD(+e));
   return supUnit(s.replace(/ -> /g, ' → '));
 }
 // area / volume units typed as mm2, cm3, in2 … in the workbooks read mm², cm³, in² in the app
@@ -1339,17 +1363,21 @@ function switchSheet(dir) {
   if (k < 0 || k >= calc.vi.length) return;
   replaceRoute(`#/c/${calc.id}/${calc.vi[k]}${calc.grid ? '/g' : ''}`, dir);
 }
-// swipe left/right on a calculator to change tab
+// swipe left/right on a calculator to change tab: over the content and, with no hurry, over the empty background around and below it
 (function () {
-  let sx = 0, sy = 0, st = 0, ok = false;
-  view.addEventListener('touchstart', e => {
-    ok = !!calc && e.touches.length === 1 && !e.target.closest('.tblw,.gridw,.chart,input,select,textarea');
+  let sx = 0, sy = 0, st = 0, ok = false, bg = false;
+  const root = document.documentElement;
+  document.addEventListener('touchstart', e => {
+    const x = e.target; bg = x === root || x === document.body || x === view || x.id === 'sheetbody';
+    const wide = !bg && x.closest('.tblw,.gridw');   // a table wider than the screen scrolls sideways itself
+    ok = !!calc && e.touches.length === 1 && (bg || view.contains(x)) && !x.closest('.chart,input,select,textarea') && !(wide && wide.scrollWidth > wide.clientWidth + 1);
     if (!ok) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
   }, { passive: true });
-  view.addEventListener('touchend', e => {
+  document.addEventListener('touchcancel', () => { ok = false; }, { passive: true });
+  document.addEventListener('touchend', e => {
     if (!ok || !calc) return; ok = false;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > 2.2 * Math.abs(dy) && Date.now() - st < 700) switchSheet(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > (bg ? 45 : 70) && Math.abs(dx) > (bg ? 1.5 : 2.2) * Math.abs(dy) && (bg || Date.now() - st < 700)) switchSheet(dx < 0 ? 1 : -1);
   }, { passive: true });
 })();
 

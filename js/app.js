@@ -18,6 +18,10 @@ try { if (window.AndroidApp && AndroidApp.kvGet) for (const id of LS.get('projId
 const STR = {
   pt: {
     saveFail: 'Não deu para guardar este valor: a memória do app está cheia.', expl: 'Explicação', guide: 'Qual calculadora usar?', guideSub: 'Responda e chegue na calculadora certa',
+    gdBtn: 'Guiar o projeto', gdSub: 'Diga o que você quer e a calculadora é preenchida', gdFill: 'Preencher a calculadora', gdFillSub: 'Leva os valores deste projeto para a aba Principal',
+    gdIntro: 'Responda às perguntas e confira se o pedido pode ser atendido. Depois toque em “Preencher a calculadora” para ver o projeto pronto na aba Principal.',
+    gdDone: 'Preenchida pelo guia', gdDoneSub: 'Toque para voltar aos valores de antes', gdBack: 'Valores de antes restaurados', gdBad: 'Confira os valores digitados nas perguntas',
+    gdFar: 'O pedido não pode ser atendido por completo. Preencher mesmo assim com o projeto mais próximo?',
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
     lang: 'Idioma', theme: 'Tema', light: 'Claro', dark: 'Escuro', auto: 'Automático', black: 'Preto', about: 'Sobre', accent: 'Cor do tema', tint: 'Onde aplicar a cor', tintAcc: 'Só destaques', tintAll: 'App inteiro',
@@ -44,6 +48,10 @@ const STR = {
   },
   en: {
     saveFail: 'This value could not be saved: the app storage is full.', expl: 'Explanation', guide: 'Which calculator should I use?', guideSub: 'Answer and get to the right calculator',
+    gdBtn: 'Guide the design', gdSub: 'Say what you want and the calculator is filled in', gdFill: 'Fill in the calculator', gdFillSub: 'Takes the values of this design to the Main tab',
+    gdIntro: 'Answer the questions and check whether the request can be met. Then tap “Fill in the calculator” to see the finished design in the Main tab.',
+    gdDone: 'Filled in by the guide', gdDoneSub: 'Tap to go back to the previous values', gdBack: 'Previous values restored', gdBad: 'Check the values typed in the questions',
+    gdFar: 'The request cannot be fully met. Fill in anyway with the closest design?',
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
     lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Automatic', black: 'Black', about: 'About', accent: 'Theme colour', tint: 'Where to apply the colour', tintAcc: 'Accents only', tintAll: 'Whole app',
@@ -837,11 +845,47 @@ function dvOpts(B, dv) {
   if (!dv.expr) return dv.list || [];
   const a = B.eval(dv.expr); return (Array.isArray(a) ? a.flat() : [a]).filter(x => x !== null && x !== '').map(x => String(x));
 }
+// the amplifiers' tab that asks what the designer wants and answers with the values of the Principal/Main tab.
+// L: rows of its sections (verdict, values, last value, step-by-step calculation, which stays out of the form)
+function guideOf(B) {
+  if (B._guide !== undefined) return B._guide;
+  const s = B.meta.sheets.findIndex(x => /^(Guia|Guide)$/.test(x.name)), main = B.meta.sheets.findIndex(x => /^(Principal|Main)$/.test(x.name));
+  if (s < 0 || main < 0) return B._guide = null;
+  const at = re => { const c = B.meta.sheets[s].cells.find(c => c[1] === 1 && typeof c[4] === 'string' && re.test(c[4])); return c ? c[0] : 0; };
+  const g = { s, main, ask: at(/^(O que você quer\?|What do you want\?)$/), ver: at(/^(O pedido pode ser atendido\?|Can the request be met\?)$/), q: at(/^(Ponto quiescente proposto|Proposed quiescent point)$/), val: at(/^(Valores para a aba Principal|Values for the Main tab)$/), calc: at(/^(Cálculo passo a passo|Step-by-step calculation)$/) };
+  g.fill = B.meta.sheets[s].cells.filter(c => c[1] === 4 && c[0] > g.val && c[0] < g.calc && /^[A-Z]\d+$/.test(c[4])).map(c => ({ from: XL.cid(s, c[0], 2), to: XL.cid(main, +c[4].slice(1), c[4].charCodeAt(0) - 64), r: c[0] }));
+  g.end = Math.max(...g.fill.map(x => x.r));
+  return B._guide = g;
+}
+const guideHide = g => [[1, 1, 2, 9], ...[g.ask, g.ver, g.q, g.val].map(r => [r, 2, r, 9]), [g.val, 4, g.end, 4], [g.end + 1, 1, 9999, 99]];
+// was any of its questions answered? (an untouched guide has nothing to do with the design on the other tabs)
+const guideUsed = B => { const g = guideOf(B); return !!g && Object.keys(STO.vals(B.key)).some(n => Math.floor((STO.cellOf(B.id, n) || 0) / 1e7) === g.s); };
+const guideCard = (id, ic, a, b) => `<button type="button" class="gcard gd" id="${id}">${icon(ic)}<span><b>${esc(T(a))}</b><small>${esc(T(b))}</small></span><i>›</i></button>`;
+function guideFill() {
+  const B = calc.B, g = guideOf(B), vals = g.fill.map(x => B.v(x.from));
+  if (vals.some(v => typeof v !== 'number' || !isFinite(v))) { toast(T('gdBad')); return; }
+  if (statusClass(B.v(XL.cid(g.s, g.ver + 1, 2)), '') === 'bad' && !confirm(T('gdFar'))) return;
+  B._undo = g.fill.map(x => [x.to, B.consts.get(x.to)]);
+  guidePut(B, g.fill.map((x, i) => [x.to, +vals[i].toPrecision(12)]));
+  replaceRoute(`#/c/${calc.id}/${g.main}`, 1); window.scrollTo(0, 0);
+}
+function guidePut(B, list) {
+  let ok = true;
+  for (const [c, v] of list) { B.set(c, v); ok = STO.set(B, c, v) && ok; }
+  if (!ok) toast(T('saveFail'));
+  B._last = null; LS.set('lf_' + B.key, null); B.calc();
+}
+function bindGuide(body, B) {
+  const on = (id, f) => { const b = body.querySelector('#' + id); if (b) b.onclick = f; };
+  on('gdgo', () => replaceRoute(`#/c/${calc.id}/${guideOf(B).s}`, -1));
+  on('gdfill', guideFill);
+  on('gdundo', () => { guidePut(B, B._undo); B._undo = null; renderSheet(); toast(T('gdBack')); });
+}
 function sheetModel(B, s) {
   const sh = B.meta.sheets[s];
   if (sh._model) return sh._model;
   const hc = new Set(sh.hc), hr = new Set(sh.hr);
-  const hidden = layoutOf(B, s).hide || [];
+  const gd = guideOf(B), hidden = gd && gd.s === s ? guideHide(gd) : layoutOf(B, s).hide || [];
   const merges = {};
   for (const m of sh.merges) merges[m[0] + ',' + m[1]] = m;
   const rows = new Map();
@@ -920,6 +964,7 @@ function fixTxt(B, s) {
   if (typeof s !== 'string') return s;
   if (B.lang === 'pt') s = fixPT(s);
   s = appWord(B, s);
+  s = s.replace('mostra os valores prontos para copiar para a aba Principal', 'preenche a aba Principal com o projeto').replace('shows the values ready to copy to the Main tab', 'fills in the Main tab with the design');   // here a button copies them
   if (B._ser && B._ser !== 'E24') s = s.replace(/\bE24\b/g, B._ser);
   // the how-to text explains the choice instead of naming one series (the workbooks only have E24)
   if (B._ser && /E(12|24)/.test(s)) s = s.replace(/Valor comercial(?: mais próximo)? \(E\d+\): a \S+ sugere o valor (?:comercial )?E\d+ mais próximo para ([^.]+)\./, 'Valor comercial mais próximo: a calculadora sugere o valor mais próximo da série escolhida, E12 ou E24, para $1. Para trocar de série, use os botões E12 e E24 no título dessa seção ou o menu ⋮.')
@@ -1283,11 +1328,13 @@ async function showCalc(id, s, gridMode) {
   { // the circuit tab goes right before the first tab with inputs
     const k = visible.findIndex(([x]) => x.virt);
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
+    const g = guideOf(B), gk = g ? visible.findIndex(([, i]) => i === g.s) : -1;   // and the guide right before the tab it fills in
+    if (gk >= 0) { const [v] = visible.splice(gk, 1); visible.splice(visible.findIndex(([, i]) => i === g.main), 0, v); }
   }
   if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible' || !tabShown(B, s)) {
     s = LS.get('sheet_' + id, null);
     if (s === null || !B.meta.sheets[s] || B.meta.sheets[s].state !== 'visible' || !tabShown(B, s)) {
-      const firstIn = visible.find(([x]) => x.cells.some(c => c[5] === 1));
+      const g = guideOf(B), firstIn = visible.find(([x, i]) => !(g && g.s === i) && x.cells.some(c => c[5] === 1));
       s = firstIn ? firstIn[1] : visible[0][1];
     }
     history.replaceState({ d: depth() }, '', `#/c/${id}/${s}${gridMode ? '/g' : ''}`);
@@ -1410,7 +1457,7 @@ function autoKeysWide(B, blocks, sIdx) {
   if (B._wide) return B._wide;
   let all = [];
   B.meta.sheets.forEach((sh, s) => {
-    if (sh.state !== 'visible' || !tabShown(B, s)) return;
+    if (sh.state !== 'visible' || !tabShown(B, s) || (guideOf(B) || {}).s === s) return;
     const bonus = /leia|read ?me|painel|panel|resumo|summary|dashboard|mini.?datasheet|memorial|valida/i.test(sh.name) ? 1.5 : 0;
     const bl = s === sIdx ? blocks : analyze(B, s);
     for (const c of autoCands(B, bl, s)) { c.sc += bonus + (s === sIdx ? 0.5 : 0); c.i += s * 100000; all.push(c); }
@@ -2040,7 +2087,7 @@ function renderSheet() {
   if (B.meta.sheets[s].virt === 'img') { $('#keys').hidden = true; body.innerHTML = renderImages(B); bindImages(body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
-  renderKeys(B, blocks);
+  if ((guideOf(B) || {}).s === s) $('#keys').hidden = true; else renderKeys(B, blocks);   // the results of the current design would pass for the answer to the questions
   const coll = collSet();
   const out = [];
   const aux = [];
@@ -2148,7 +2195,11 @@ function renderSheet() {
       emit(rest, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');
     }
   } else {
+    const gd = guideOf(B);
+    if (gd && gd.main === s) out.push(B._undo ? guideCard('gdundo', IC.reset, 'gdDone', 'gdDoneSub') : '', guideCard('gdgo', IC.guide, 'gdBtn', 'gdSub'));
+    if (gd && gd.s === s) out.push(`<div class="note loose">${esc(T('gdIntro'))}</div>`);
     for (const gr of groups) {
+      if (gd && gd.s === s && gr.hdr && gr.hdr.r === gd.q) out.push(guideCard('gdfill', IC.guide, 'gdFill', 'gdFillSub'));
       if (!gr.items.length && gr.hdr && gr !== banner && /:( |$)/.test(gr.hdr.txt)) { out.push(`<div class="note loose">${inl(gr.hdr.txt)}</div>`); continue; }   // "Total: 24 transistores…" is a line of text
       if (!gr.items.length && gr.hdr && gr !== banner) { out.push(`<div class="sec">${hdrHtml(gr).replace(chev, '')}</div>`); continue; }
       emit(gr.items, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');
@@ -2189,6 +2240,7 @@ function renderSheet() {
     if (it && !it.querySelector('.cpd')) it.querySelector('.vv').insertAdjacentHTML('beforebegin', `<button type="button" class="cpd" data-ri="${i}" title="${esc(T('useCalc'))}" aria-label="${esc(T('useCalc'))}">${icon(IC.cpd)}</button>`);
   });
   body.querySelectorAll('.cpd').forEach(b => b.onclick = e => { e.stopPropagation(); useCalc(calc.refs[+b.dataset.ri]); });
+  bindGuide(body, B);
   bindInputs(body);
   refresh();
   if (y) window.scrollTo(0, y);
@@ -3034,7 +3086,7 @@ math{font-size:1em}`;
 function reportHtml(B, name, notes) {
   const it = itemOf(B.id);
   const now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'long', timeStyle: 'short' });
-  const sheets = calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible' && tabShown(B, i));
+  const sheets = (calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible' && tabShown(B, i))).filter(i => (guideOf(B) || {}).s !== i || guideUsed(B));
   // what needs attention, on every tab
   const st = [];
   for (const s of sheets) {

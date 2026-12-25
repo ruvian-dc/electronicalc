@@ -28,7 +28,7 @@ const STR = {
     loading: 'Carregando…', nothing: 'Nada encontrado.', contents: 'Sumário', font: 'Tamanho do texto',
     repSave: 'Salvar relatório (PDF)', repOpen: 'Abrir relatório salvo', repName: 'Nome do projeto', repNotes: 'Observações (opcional)', repNotesH: 'Observações', repGo: 'Gerar PDF', repSaveHint: 'Na tela seguinte, escolha “Salvar como PDF” como impressora.', repPrinting: 'Preparando o relatório…', repTitle: 'Relatório de projeto', repCalc: 'Calculadora', repFile: 'Planilha', repDate: 'Data', repApp: 'Gerado por', repStatus: 'Situação do projeto', repOk: 'Sem avisos: todos os resultados foram calculados e os valores escolhidos estão próximos dos calculados.', repNos: 'Sem solução', repDev: p => `Escolhido ${p} do calculado`, repLegend: 'Valores com fundo amarelo são os escolhidos (entradas); os demais foram calculados a partir deles.', repReopen: 'Reabrir este projeto', repReopenTxt: 'No ElectroniCalc, abra o menu ⋮ de qualquer calculadora, toque em “Abrir relatório salvo” e escolha este PDF.', repLink: 'Abrir este projeto no ElectroniCalc', repBad: 'Este PDF não é um relatório do ElectroniCalc, ou foi regravado por outro programa e perdeu os dados do projeto.', repAsk: (n, c, d) => `Abrir o projeto “${n}” (${c}, salvo em ${d})?\n\nOs valores atuais desta calculadora serão substituídos pelos do relatório.`, repLoaded: 'Projeto aberto', repFilter: 'Filtro aplicado:', repPickIc: 'Abra um CI da lista para gerar o relatório dele', sheets: n => `${n} abas`, restored: 'Valores restaurados', invalid: 'Valor inválido', noEmpty: 'Este campo não pode ficar vazio', divZero: 'divisão por 0', undef: 'indefinido', devFar: p => `${p} do calculado`, useCalc: 'Usar este valor no campo “Escolha o valor real” abaixo', usedCalc: 'Valor calculado copiado para o campo abaixo', devBar: n => n > 1 ? `${n} valores escolhidos fora do calculado` : '1 valor escolhido fora do calculado', devMax: p => `até ${p} fora do calculado`, devTab: 'Há valores escolhidos fora do calculado nesta aba', errBar: n => n > 1 ? `${n} resultados indefinidos` : '1 resultado indefinido', errLast: l => `último campo alterado: ${l}`, errSee: 'tocar para ver', errTab: 'Há resultados indefinidos nesta aba', nosBar: n => n > 1 ? `${n} resultados sem solução` : '1 resultado sem solução', nosHint: 'Leia o ⓘ do campo ou a aba “Como usar” e mude os parâmetros conforme as dicas', nosTab: 'Há resultados sem solução nesta aba', lastTag: 'último alterado', recent: 'Recentes', chooseDoc: 'Escolha o documento',
     aboutTxt: 'Calculadoras geradas a partir das planilhas do Excel: as mesmas fórmulas, recalculadas no aparelho. Toque nos campos amarelos para editar. Aceita sufixos p, n, µ/u, m, k, M, G (ex.: 4,7k). Nos capacitores, indutores e resistores, toque na unidade (µF, mH, kΩ…) para trocar o submúltiplo em que o número é mostrado e digitado. As ferramentas rápidas, pinagens e tabelas de referência funcionam sem internet; toque num resultado para copiá-lo.',
-    tipEdit: 'Campos amarelos são editáveis', pfxTip: 'Toque para trocar o submúltiplo',
+    autoOpt: v => v ? 'Automático: ' + v : 'Automático (sugerido)', tipEdit: 'Campos amarelos são editáveis', pfxTip: 'Toque para trocar o submúltiplo',
     home: 'Início', favs: 'Favoritos', settings: 'Ajustes', more: 'Mais opções', open: 'Abrir', fav: 'Favoritar', unfav: 'Remover dos favoritos',
     favAdded: 'Adicionado aos favoritos', favRemoved: 'Removido dos favoritos', pinHome: 'Adicionar à tela inicial', pinNo: 'Disponível no app Android 8+',
     continue: 'Continuar', now: 'agora', minAgo: n => `há ${n} min`, hAgo: n => `há ${n} h`, dAgo: n => `há ${n} d`,
@@ -54,7 +54,7 @@ const STR = {
     loading: 'Loading…', nothing: 'Nothing found.', contents: 'Contents', font: 'Text size',
     repSave: 'Save report (PDF)', repOpen: 'Open saved report', repName: 'Project name', repNotes: 'Notes (optional)', repNotesH: 'Notes', repGo: 'Create PDF', repSaveHint: 'On the next screen, choose “Save as PDF” as the printer.', repPrinting: 'Preparing the report…', repTitle: 'Design report', repCalc: 'Calculator', repFile: 'Spreadsheet', repDate: 'Date', repApp: 'Made with', repStatus: 'Design status', repOk: 'No warnings: every result was calculated and the chosen values are close to the calculated ones.', repNos: 'No solution', repDev: p => `Chosen ${p} from calculated`, repLegend: 'Values on a yellow background are the chosen ones (inputs); the rest were calculated from them.', repReopen: 'Reopen this project', repReopenTxt: 'In ElectroniCalc, open the ⋮ menu of any calculator, tap “Open saved report” and pick this PDF.', repLink: 'Open this project in ElectroniCalc', repBad: 'This PDF is not an ElectroniCalc report, or another program re-saved it and the project data was lost.', repAsk: (n, c, d) => `Open the project “${n}” (${c}, saved on ${d})?\n\nThe current values of this calculator will be replaced by the report’s.`, repLoaded: 'Project opened', repFilter: 'Filter applied:', repPickIc: 'Open an IC from the list to make its report', sheets: n => `${n} tabs`, restored: 'Values reset', invalid: 'Invalid value', noEmpty: 'This field cannot be left empty', divZero: 'division by 0', undef: 'undefined', devFar: p => `${p} from calculated`, useCalc: 'Use this value in the “Choose the actual value” field below', usedCalc: 'Calculated value copied to the field below', devBar: n => n > 1 ? `${n} chosen values far from calculated` : '1 chosen value far from calculated', devMax: p => `up to ${p} off calculated`, devTab: 'This tab has chosen values far from calculated', errBar: n => n > 1 ? `${n} undefined results` : '1 undefined result', errLast: l => `last field changed: ${l}`, errSee: 'tap to see', errTab: 'This tab has undefined results', nosBar: n => n > 1 ? `${n} results with no solution` : '1 result with no solution', nosHint: 'Read the field’s ⓘ or the “How to use” tab and change the parameters as the tips say', nosTab: 'This tab has results with no solution', lastTag: 'last changed', recent: 'Recent', chooseDoc: 'Choose the document',
     aboutTxt: 'Calculators generated from the Excel workbooks: the same formulas, recalculated on the device. Tap the yellow fields to edit. Accepts the suffixes p, n, µ/u, m, k, M, G (e.g. 4.7k). On capacitors, inductors and resistors, tap the unit (µF, mH, kΩ…) to change the submultiple the number is shown and typed in. The quick tools, pinouts and reference tables work offline; tap a result to copy it.',
-    tipEdit: 'Yellow fields are editable', pfxTip: 'Tap to change the submultiple',
+    autoOpt: v => v ? 'Automatic: ' + v : 'Automatic (suggested)', tipEdit: 'Yellow fields are editable', pfxTip: 'Tap to change the submultiple',
     home: 'Home', favs: 'Favorites', settings: 'Settings', more: 'More options', open: 'Open', fav: 'Add to favorites', unfav: 'Remove from favorites',
     favAdded: 'Added to favorites', favRemoved: 'Removed from favorites', pinHome: 'Add to home screen', pinNo: 'Available in the Android 8+ app',
     continue: 'Continue', now: 'now', minAgo: n => `${n} min ago`, hAgo: n => `${n} h ago`, dAgo: n => `${n} d ago`,
@@ -767,7 +767,7 @@ function cellLabel(B, c) {
 // read as one table, blank columns and all; units: every row has its own unit, carried by the number format of its cells
 const LAYOUT = {
   ldo: { 9: { units: true, tables: [[5, 6, 9, 2, 7, 7], [12, 13, 15, 2, 7, 7], [18, 19, 26, 2, 7, 7], [29, 30, 32, 2, 7, 7], [35, 36, 39, 2, 7, 7], [42, 43, 47, 2, 7, 7], [50, 51, 57, 2, 7, 7], [0, 60, 62, 2, 4]] },
-    10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10]] } },
+    10: { hide: [[3, 11, 100, 11]], tables: [[5, 6, 25, 2, 8, 8], [28, 29, 39, 2, 7], [43, 44, 48, 2, 6], [52, 53, 60, 2, 10], [63, 64, 72, 2, 5, 5]] } },
   filters: { 1: { hide: [[5, 10, 18, 10]], tables: [[15, 16, 17, 2, 6]] }, 6: { hide: [[5, 6, 11, 6]], tables: [[0, 5, 6, 2, 5]] } },
   noise: { 3: { tables: [[15, 16, 21, 2, 6]] }, 6: { tables: [[14, 15, 20, 2, 3]] } },
   mirror: { 6: { tables: [[40, 41, 44, 2, 7]] } },
@@ -803,6 +803,20 @@ function whyFill(B, root) {
     if (on) { it.querySelector('.v').textContent = '—'; const u = it.querySelector('.u'); if (u) u.textContent = ''; }
   }
 }
+// fields that only count for one item of a list: hidden while another one is chosen. sel: [row, col] of the list; rows: [first, last]
+// of the fields, which count for the list's last item ("Outra") and for a value that is not in the list
+const ONLY_LAST = { ldo: { 4: { sel: [4, 4], rows: [5, 6] } } };
+function onlyLast(B, root) {
+  const W = (ONLY_LAST[B.id] || {})[calc.s]; if (!W) return;
+  const o = dvOpts(B, (B.meta.sheets[calc.s].dv || []).find(d => d.r[0] === W.sel[0] && d.r[1] === W.sel[1])), i = o.indexOf(String(B.consts.get(XL.cid(calc.s, ...W.sel))));
+  for (let r = W.rows[0]; r <= W.rows[1]; r++) { const x = root.querySelector(`[data-cid="${XL.cid(calc.s, r, W.sel[1])}"]`), it = x && x.closest('.it'); if (it) it.hidden = i >= 0 && i < o.length - 1; }
+}
+// the options of a list: typed in the validation, or read from cells of the workbook
+function dvOpts(B, dv) {
+  if (!dv) return [];
+  if (!dv.expr) return dv.list || [];
+  const a = B.eval(dv.expr); return (Array.isArray(a) ? a.flat() : [a]).filter(x => x !== null && x !== '').map(x => String(x));
+}
 function sheetModel(B, s) {
   const sh = B.meta.sheets[s];
   if (sh._model) return sh._model;
@@ -819,7 +833,7 @@ function sheetModel(B, s) {
     if (r === 1 && col === 1 && typeof v0 === 'string' && !inp && /^(Principal|Main)$/.test(sh.name)) continue;
     const isF = v0 === 'f';
     if (!isF && !inp && (v === null || v === undefined || v === '')) continue;   // an empty input cell stays (blank point of a table)
-    const cell = { r, c: col, st, nf, f: isF, inp: !!inp, id: XL.cid(s, r, col), m: merges[r + ',' + col] };
+    const cell = { r, c: col, st, nf, f: isF, inp: !!inp, auto: inp === 2, id: XL.cid(s, r, col), m: merges[r + ',' + col] };
     if (!rows.has(r)) rows.set(r, []);
     rows.get(r).push(cell);
   }
@@ -2465,7 +2479,7 @@ function commit(ref, raw, el) {
   if (c.dv || !isNumCell(B, c)) {
     if (!String(raw).trim() && B.base.get(c.id) != null) return refuse(T('noEmpty'), el);
     if (raw === old) { refresh(); return; }
-    setVal(c, raw); return;
+    setVal(c, c.auto && raw === '' ? null : raw); return;
   }
   const p = readNum(B, ref, raw);
   if (p.err) return refuse(p.err, el);
@@ -2635,11 +2649,10 @@ function fillRefs(B, root) {
     if (ref.mode === 'in') {
       const v = B.consts.get(c.id);
       if (el.tagName === 'SELECT') {
-        let opts = c.dv.list ? c.dv.list : [];
-        if (c.dv.expr) { const a = B.eval(c.dv.expr); opts = (Array.isArray(a) ? a.flat() : [a]).filter(x => x !== null && x !== '').map(x => String(x)); }
+        let opts = dvOpts(B, c.dv);
         const cur = v == null ? '' : String(v);
-        if (!opts.includes(cur)) opts = [cur, ...opts];
-        el.innerHTML = opts.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('');
+        if (!opts.includes(cur) && !(c.auto && cur === '')) opts = [cur, ...opts];
+        el.innerHTML = (c.auto ? `<option value=""${cur === '' ? ' selected' : ''}>${esc(T('autoOpt')(cur === '' ? String(B.v(c.id)) : ''))}</option>` : '') + opts.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('');
       } else if (ref.pfx) {
         const e = pfxCur(B, ref), b = el.parentElement.querySelector('.pfx');
         if (document.activeElement !== el || el.dataset.force) el.value = pfxText(v, pfxScale(ref, e));
@@ -2693,7 +2706,7 @@ function fillRefs(B, root) {
       el.innerHTML = `<span class="badge ${sc}">${esc(txt)}</span>`;
     } else if (String(txt).includes('^')) el.innerHTML = escSup(txt); else el.textContent = txt;
   });
-  whyFill(B, root);
+  whyFill(B, root); onlyLast(B, root);
 }
 function refresh() {
   const B = calc.B;
@@ -2731,6 +2744,7 @@ function stateOf(B) { return { l: B.lang, f: STO.vals(B.key), rows: STO.rows(B.k
 function projectCode(B, name) { return b64uEnc(JSON.stringify({ a: 'ElectroniCalc', v: 2, id: B.id, name, ts: Date.now(), ...stateOf(B) })); }
 // puts a saved state back; the other language's copy has the same fields, and a list choice goes over by its place in the list
 async function applyState(id, st) {
+  st = { ...st, f: STO.fix(id, st.l, st.f) };
   const L = st.l === 'en' ? 'en' : 'pt', ls = L === lang ? [L] : [L, lang];
   STO.setAll(id + '_' + L, st.f, st.rows);
   if (L !== lang) {
@@ -2742,8 +2756,8 @@ async function applyState(id, st) {
     for (const n in st.f || {}) {
       const v = st.f[n]; if (typeof v === 'number' || v === null) { f[n] = v; continue; }
       const c = STO.cellOf(id, n); if (c === null || !lists[lang]) continue;
-      const s = Math.floor(c / 1e7), r = Math.floor(c / 1000) % 10000, col = c % 1000, at = x => { const d = lists[x][s].find(d => r >= d.r[0] && r <= d.r[2] && col >= d.r[1] && col <= d.r[3]); return d && d.list || []; };
-      const i = at(L).indexOf(v); if (i >= 0 && at(lang)[i] !== undefined) f[n] = at(lang)[i]; else if (!at(L).length && !at(lang).length) f[n] = v;
+      const s = Math.floor(c / 1e7), r = Math.floor(c / 1000) % 10000, col = c % 1000, at = x => { const d = lists[x][s].find(d => r >= d.r[0] && r <= d.r[2] && col >= d.r[1] && col <= d.r[3]); return d && (d.list || d.d0) || []; }, ex = lists[L][s].some(d => d.expr && r >= d.r[0] && r <= d.r[2] && col >= d.r[1] && col <= d.r[3]);
+      const i = at(L).indexOf(v); if (i >= 0 && at(lang)[i] !== undefined) f[n] = at(lang)[i]; else if (ex || (!at(L).length && !at(lang).length)) f[n] = v;
     }
     STO.setAll(id + '_' + lang, f, st.rows);
   }
@@ -2867,8 +2881,8 @@ function reportSheet(B, s) {
     close();
     const div = document.createElement('div'); div.innerHTML = out.join('');
     fillRefs(B, div);
-    div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
-    div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.value; el.replaceWith(b); });
+    div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value; el.replaceWith(b); });
+    div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value; el.replaceWith(b); });
     div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
     div.querySelectorAll('.seg.vs').forEach(e => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = e.dataset.cur; e.replaceWith(b); });
     div.querySelectorAll('tr[data-lr][hidden], .why[hidden], .it[hidden]').forEach(e => e.remove());

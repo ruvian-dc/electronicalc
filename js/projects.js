@@ -36,6 +36,7 @@ const canon = o => JSON.stringify(o && typeof o === 'object' && !Array.isArray(o
 function clean(id, s) {   // without the values that equal the calculator's own defaults
   if (isTool(id)) return canon(s.tl);
   const B = A.calc().B, f = {};
+  s = { ...s, f: A.STO.fix(id, s.l, s.f) };
   for (const n in s.f || {}) { const c = A.STO.cellOf(id, n); if (c === null || (s.l === B.lang ? B.base.get(c) !== s.f[n] : true)) f[n] = s.f[n]; }
   return canon({ f, r: s.rows || {}, e: s.eser || 'E24' });
 }

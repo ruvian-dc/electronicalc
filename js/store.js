@@ -7,6 +7,18 @@ const get = (k, d) => { try { const v = localStorage.getItem(k); return v === nu
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const cid = (s, r, c) => s * 10000000 + r * 1000 + c;
 const maps = {};
+// fields that became a list. LDO, discrete path: the reference was free text with its voltage and current typed below (up to 1.13.9)
+const GONE = { ldo: { 40006004: 'tensao_da_referencia_adotada', 40007004: 'corrente_minima_de_operacao_da_referencia' } };
+function fix(id, L, f) {
+  if (id !== 'ldo' || !f) return f;
+  const V = GONE.ldo[40006004], I = GONE.ldo[40007004], T = 'fonte_de_referencia', NV = 'tensao_da_outra_referencia', NI = 'corrente_minima_da_outra_referencia';
+  const free = typeof f[T] === 'string' && !/^(TL431 \(|TLV431 \(|LM404[01]-\d\.\d \(|Zener de 5,1 V|5\.1 V zener|Outra \(|Other \()/.test(f[T]);
+  if (!(V in f) && !(I in f) && !free) return f;
+  const o = { ...f }, v = typeof f[V] === 'number' ? f[V] : 2.495, i = typeof f[I] === 'number' ? f[I] : 0.001;
+  delete o[V]; delete o[I];
+  if (free || v !== 2.495 || i !== 0.001) { o[NV] = v; o[NI] = i; o[T] = L === 'en' ? 'Other (enter the values)' : 'Outra (informar os valores)'; }
+  return o;
+}
 function M(id) {
   if (maps[id]) return maps[id];
   const m = { name: new Map(), cell: new Map(), old: new Map() };
@@ -15,7 +27,7 @@ function M(id) {
 }
 // points added to a growable table live at virtual rows (base + k): "<name of the last row's field>+k"
 function nameAt(id, c, old) {
-  const m = M(id), by = old ? m.old : m.cell; if (by.has(c)) return by.get(c);
+  const m = M(id), by = old ? m.old : m.cell; if (old && GONE[id] && GONE[id][c]) return GONE[id][c]; if (by.has(c)) return by.get(c);
   const s = Math.floor(c / 1e7), r = Math.floor(c / 1000) % 10000, col = c % 1000;
   if (r >= 8000) for (const t of G[id] || []) {
     const [ts, L, base] = old ? t.old || [] : t.now; if (ts !== s || r <= base || r > base + 199) continue;
@@ -41,10 +53,11 @@ function migrate(id, L) {
     localStorage.removeItem(a + k);
   }
   localStorage.removeItem('last_' + k);
+  const f = get('f_' + k, null), g = fix(id, L, f); if (g !== f) put('f_' + k, g);
 }
 const field = (id, c) => { let n = M(id).cell.get(c); if (!n) { n = nameAt(id, c); if (n) n = n.replace(/\+\d+$/, ''); } return n ? M(id).name.get(n) : null; };
 return {
-  migrate, field, cellOf, fromCells, fromRows, nameAt: (id, c) => nameAt(id, c),
+  migrate, fix, field, cellOf, fromCells, fromRows, nameAt: (id, c) => nameAt(id, c),
   vals: k => get('f_' + k, {}), rows: k => get('fr_' + k, {}),
   setAll(k, f, rows) { return put('f_' + k, f || {}) & put('fr_' + k, rows || {}); },
   set(B, c, v) { const o = get('f_' + B.key, {}), n = nameAt(B.id, c); if (!n) return false; o[n] = v; return put('f_' + B.key, o); },

@@ -767,6 +767,11 @@ class Book {
         else if (c[5] === 1 && c[4] == null) this.base.set(cid(i, c[0], c[1]), null);   // empty input cell
       }
     });
+    // a chosen cell with a formula of its own (c[5] === 2): the calculated value holds until the user picks another
+    meta.sheets.forEach((s, i) => { for (const c of s.cells) if (c[5] === 2) {
+      const id = cid(i, c[0], c[1]), fn = this.f[id]; this.base.set(id, null);
+      this.f[id] = B => { const o = B.consts.get(id); return o === null || o === undefined || o === '' ? fn(B) : o; };
+    } });
     this.arrMember = new Map();    // cell -> [anchor, i, j]
     for (const [anc, r1, c1, r2, c2] of meta.arrays || []) {
       const s = Math.floor(anc / 10000000);

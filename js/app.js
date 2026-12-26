@@ -19,7 +19,7 @@ const STR = {
   pt: {
     saveFail: 'Não deu para guardar este valor: a memória do app está cheia.', expl: 'Explicação', guide: 'Qual calculadora usar?', guideSub: 'Responda e chegue na calculadora certa',
     gdBtn: 'Guiar o projeto', gdSub: 'Diga o que você quer e a calculadora é preenchida', gdFill: 'Preencher a calculadora', gdFillSub: 'Leva os valores deste projeto para a aba Principal',
-    gdIntro: 'Responda às perguntas e confira se o pedido pode ser atendido. Depois toque em “Preencher a calculadora” para ver o projeto pronto na aba Principal.',
+    gdIntro: 'Responda às perguntas e confira se o pedido pode ser atendido. Depois toque em “Preencher a calculadora”, no topo, para ver o projeto pronto na aba Principal.',
     gdDone: 'Preenchida pelo guia', gdDoneSub: 'Toque para voltar aos valores de antes', gdBack: 'Valores de antes restaurados', gdBad: 'Confira os valores digitados nas perguntas',
     gdFar: 'O pedido não pode ser atendido por completo. Preencher mesmo assim com o projeto mais próximo?',
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
@@ -49,7 +49,7 @@ const STR = {
   en: {
     saveFail: 'This value could not be saved: the app storage is full.', expl: 'Explanation', guide: 'Which calculator should I use?', guideSub: 'Answer and get to the right calculator',
     gdBtn: 'Guide the design', gdSub: 'Say what you want and the calculator is filled in', gdFill: 'Fill in the calculator', gdFillSub: 'Takes the values of this design to the Main tab',
-    gdIntro: 'Answer the questions and check whether the request can be met. Then tap “Fill in the calculator” to see the finished design in the Main tab.',
+    gdIntro: 'Answer the questions and check whether the request can be met. Then tap “Fill in the calculator”, at the top, to see the finished design in the Main tab.',
     gdDone: 'Filled in by the guide', gdDoneSub: 'Tap to go back to the previous values', gdBack: 'Previous values restored', gdBad: 'Check the values typed in the questions',
     gdFar: 'The request cannot be fully met. Fill in anyway with the closest design?',
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
@@ -2197,9 +2197,8 @@ function renderSheet() {
   } else {
     const gd = guideOf(B);
     if (gd && gd.main === s) out.push(B._undo ? guideCard('gdundo', IC.reset, 'gdDone', 'gdDoneSub') : '', guideCard('gdgo', IC.guide, 'gdBtn', 'gdSub'));
-    if (gd && gd.s === s) out.push(`<div class="note loose">${esc(T('gdIntro'))}</div>`);
+    if (gd && gd.s === s) out.push(guideCard('gdfill', IC.guide, 'gdFill', 'gdFillSub'), `<div class="note loose">${esc(T('gdIntro'))}</div>`);
     for (const gr of groups) {
-      if (gd && gd.s === s && gr.hdr && gr.hdr.r === gd.q) out.push(guideCard('gdfill', IC.guide, 'gdFill', 'gdFillSub'));
       if (!gr.items.length && gr.hdr && gr !== banner && /:( |$)/.test(gr.hdr.txt)) { out.push(`<div class="note loose">${inl(gr.hdr.txt)}</div>`); continue; }   // "Total: 24 transistores…" is a line of text
       if (!gr.items.length && gr.hdr && gr !== banner) { out.push(`<div class="sec">${hdrHtml(gr).replace(chev, '')}</div>`); continue; }
       emit(gr.items, hdrHtml(gr), gr.hdr ? ckOf(gr.hdr.txt) : '');

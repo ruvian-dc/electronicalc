@@ -649,7 +649,8 @@ function splitUnit(B, nf, si, un) {
   // "1/s" can't take a prefix letter ("m1/s"): write the power of ten out
   if (si.pre && /^\d/.test(un || lit)) { const e = +Object.keys(PRE).find(k => PRE[k] === si.pre); return [si.num, '×10' + (e < 0 ? '⁻' : '') + String(Math.abs(e)).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) + ' ' + (un || lit)]; }
   if (si.pre) return [si.num, si.pre + (un || lit)];
-  const t = String(si.num).trim(), tail = un || lit;
+  const t = String(si.num).trim(); let tail = un || lit;
+  if (!un) { const f = XL.getFmt(B.meta.fmts[nf] || 'General'), p = Array.isArray(f) && f.some(x => x.cond) && f.map(x => supUnit(x.post.trim())).find(x => x && t.endsWith(' ' + x)); if (p) tail = p; }   // the unit changes with the value (Ω, kΩ, MΩ)
   if (tail && t.endsWith(tail) && /\d/.test(t.slice(0, -tail.length))) return [t.slice(0, -tail.length).trim(), tail];
   return [t, un];
 }
@@ -1011,9 +1012,10 @@ function applySeries(B) {
 }
 
 // ---- units: take "[V]" / "(dB)" out of the label, or infer the SI unit from the quantity name
-const UNIT_TOK = /^(?:[pnµumkMG]?(?:V|A|W|Ω|F|H|Hz|s|VA|Wb|T)|dB|dBm|dBc|°C|K|%|ppm|V\/V|A\/V|A\/W|V\/A|rad\/s|°|°C\/W|K\/W|W\/K|mm²|mm|cm|m|kg|g|Ω\/m|Ω·m|nV\/√Hz|pA\/√Hz|fA\/√Hz|V\/°C|V\/µs|V\/s|A\/m|T|mT|µH|nH|kHz|MHz|GHz)$/;
+const UNIT_TOK = /^(?:[pnµumkMG]?(?:V|A|W|Ω|F|H|Hz|s|VA|Wb|T)|[pnµumk]?[VA] RMS|V\/µA|dB|dBm|dBm\/Hz|dBc|°C|K|%|ppm|V\/V|A\/V|A\/W|V\/A|rad\/s|°|°C\/W|K\/W|W\/K|mm²|mm|cm|m|kg|g|Ω\/m|Ω·m|nV\/√Hz|pA\/√Hz|fA\/√Hz|V\/°C|V\/µs|V\/s|A\/m|T|mT|µH|nH|kHz|MHz|GHz)$/;
 // a short text right after a value is its unit only if it looks like one ("Tab 07." is a note)
-function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || /^V (DC|CC|CA|AC)$/.test(t) || (t.length <= 12 && !/\s/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
+// a formula is not one either ("√(2q·I·B_n)", "Vce_q/Ic_q")
+function looksUnit(t) { t = String(t).trim(); return UNIT_TOK.test(t) || /^V (DC|CC|CA|AC)$/.test(t) || (t.length <= 12 && !/\s|_|^[√(]/.test(t) && !/[.:;!?]$/.test(t)) || /^[a-zA-Zµ°Ω%\/·²³^-]{1,6}\s?[\/·]\s?[a-zA-Zµ°Ω√²³]{1,6}$/.test(t); }
 // a value whose workbook gives no unit anywhere: tools/unidades.json declares it by label (no guessing from the text)
 const unitGuess = (lab, isTxt) => isTxt ? '' : (window.UNITS || {})[lab.trim()] || '';
 function segUnit(B, sg) {

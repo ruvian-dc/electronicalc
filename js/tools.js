@@ -84,6 +84,8 @@ const COL = [
   ['no', 'Nenhuma', 'None', 'transparent', null, null, 20, null],
 ];
 const colBy = k => COL.find(c => c[0] === k);
+const LTOL = { bk: 20, bn: 1, rd: 2, or: 3, ye: 4, gd: 5, sv: 10, no: 20 };   // inductors use their own tolerance colours
+const tolOf = (c, ind) => ind ? LTOL[c[0]] ?? null : c[6];
 
 // ------------------------------------------------------------------ registry
 const CATS = {
@@ -265,7 +267,8 @@ function capDecode(c) {
   c = String(c || '').trim().toUpperCase().replace(/\s+/g, '').replace(',', '.');
   if (!c) return null;
   let volt = null, tol = null, m;
-  if ((m = c.match(/^(\d[A-Z])(.+)$/)) && CAP_V[m[1]]) { volt = CAP_V[m[1]]; c = m[2]; }
+  const iec = /^\d*[PNU]\d{0,2}[BCDFGJKMZ]?$/.test(c);   // 2p2, 4n7K: here the P is the decimal point, not the 2P = 220 V code
+  if (!iec && (m = c.match(/^(\d[A-Z])(.+)$/)) && CAP_V[m[1]]) { volt = CAP_V[m[1]]; c = m[2]; }
   if ((m = c.match(/^(.+?)([BCDFGJKMZ])$/)) && !/[PNU]$/.test(c)) { tol = CAP_TOL[m[2]]; c = m[1]; }
   const fixTol = t => t && lang !== 'pt' ? t.replace(',', '.') : t;
   if ((m = c.match(/^(\d*)([PNU])(\d*)$/)) && (m[1] || m[3])) {
@@ -600,10 +603,10 @@ T({ id: 't_adc', cat: 'tcir', gl: 't_adc', ab: 'ADC', pt: 'Conversor A/D e D/A',
     else { const s = String(v.c).trim().toLowerCase(); code = /^0x/.test(s) ? parseInt(s, 16) : /^0b/.test(s) ? parseInt(s.slice(2), 2) : parseInt(s, 10); if (!(code >= 0 && code < N)) return [W('Código fora da faixa.', 'Code out of range.')]; }
     const out = [M(['Tamanho do degrau (1 LSB)', 'Step size (1 LSB)'], lsb, 'V'), R(['Número de níveis', 'Number of levels'], N, '')];
     out.push(M(['Código', 'Code'], `${code} · 0x${code.toString(16).toUpperCase()}`, '', { t: 1 }), R(['Binário', 'Binary'], code.toString(2).padStart(n, '0').replace(/(?=(\d{4})+$)/g, ' ').trim(), '', { t: 1 }));
-    out.push(M(['Tensão do código', 'Code voltage'], code * lsb, 'V'), R(['Erro de quantização máximo', 'Maximum quantisation error'], lsb / 2, 'V'), R(['Fundo de escala (código máximo)', 'Full scale (top code)'], (N - 1) * lsb, 'V'), R(['SNR ideal (6,02·n + 1,76)', 'Ideal SNR (6.02·n + 1.76)'], 6.02 * n + 1.76, 'dB'));
+    out.push(M(['Tensão do código', 'Code voltage'], code * lsb, 'V'), R(['Erro de quantização máximo (1 LSB)', 'Maximum quantisation error (1 LSB)'], lsb, 'V'), R(['Fundo de escala (código máximo)', 'Full scale (top code)'], (N - 1) * lsb, 'V'), R(['SNR ideal (6,02·n + 1,76)', 'Ideal SNR (6.02·n + 1.76)'], 6.02 * n + 1.76, 'dB'));
     return out;
   },
-  note: ['1 LSB = Vref/2ⁿ. Código = ⌊Vin/LSB⌋, limitado a 2ⁿ − 1. A tensão de um código é código × LSB. A SNR ideal de um conversor de n bits com seno de fundo de escala é 6,02·n + 1,76 dB.', '1 LSB = Vref/2ⁿ. Code = ⌊Vin/LSB⌋, limited to 2ⁿ − 1. The voltage of a code is code × LSB. The ideal SNR of an n-bit converter with a full-scale sine is 6.02·n + 1.76 dB.'] });
+  note: ['1 LSB = Vref/2ⁿ. Código = ⌊Vin/LSB⌋, limitado a 2ⁿ − 1. A tensão de um código é código × LSB; como o conversor arredonda para baixo, a leitura fica até 1 LSB abaixo da entrada (±½ LSB se somar meio degrau). A SNR ideal de um conversor de n bits com seno de fundo de escala é 6,02·n + 1,76 dB.', '1 LSB = Vref/2ⁿ. Code = ⌊Vin/LSB⌋, limited to 2ⁿ − 1. The voltage of a code is code × LSB; since the converter rounds down, the reading is up to 1 LSB below the input (±½ LSB if you add half a step). The ideal SNR of an n-bit converter with a full-scale sine is 6.02·n + 1.76 dB.'] });
 T({ id: 't_ntc', cat: 'tcir', gl: 't_ntc', ab: 'NTC', pt: 'Termistor NTC', en: 'NTC thermistor', kw: 'ntc termistor thermistor beta temperatura',
   f: [fN('R25', ['Resistência a 25 °C', 'Resistance at 25 °C'], 'Ω', 10000), fN('B', ['Constante β (25/85 °C)', 'β constant (25/85 °C)'], 'K', 3950),
     fS('m', ['Converter', 'Convert'], [['t', 'Temperatura → resistência', 'Temperature → resistance'], ['r', 'Resistência → temperatura', 'Resistance → temperature']], 't'),
@@ -706,7 +709,7 @@ T({ id: 't_vdrop', cat: 'tcir', gl: 't_wire', ab: 'ΔV', pt: 'Queda de tensão e
     return [R(['Seção', 'Cross-section'], S, 'mm²'), R(['Resistência de um condutor', 'Resistance of one conductor'], Rc, 'Ω'), M(['Queda de tensão', 'Voltage drop'], dV, 'V'), M(['Queda percentual', 'Percentage drop'], dV / v.V * 100, '%'),
       R(['Tensão na carga', 'Voltage at the load'], v.V - dV, 'V'), R(['Perda nos cabos', 'Cable loss'], (v.sys === '3' ? 3 : 2) * Rc * v.I * v.I, 'W')];
   },
-  note: ['R = ρ·L/S, com ρ(T) = ρ20·(1 + α·(T − 20)). Queda = 2·R·I em CC e monofásico (ida e volta) e √3·R·I no trifásico. Considera só a resistência; em cabos grossos de CA a reatância aumenta a queda. A NBR 5410 limita a queda a 4 % (circuitos terminais) e 7 % no total.', 'R = ρ·L/S, with ρ(T) = ρ20·(1 + α·(T − 20)). Drop = 2·R·I for DC and single-phase (out and back) and √3·R·I for three-phase. Resistance only; in thick AC cables the reactance adds to the drop. Typical limits are 3–5 %.'] });
+  note: ['R = ρ·L/S, com ρ(T) = ρ20·(1 + α·(T − 20)). Queda = 2·R·I em CC e monofásico (ida e volta) e √3·R·I no trifásico. Considera só a resistência; em cabos grossos de CA a reatância aumenta a queda. A NBR 5410 limita a queda a 4 % nos circuitos terminais e, no total, a 5 % quando a energia já chega em baixa tensão (o caso das casas) ou 7 % com transformador próprio.', 'R = ρ·L/S, with ρ(T) = ρ20·(1 + α·(T − 20)). Drop = 2·R·I for DC and single-phase (out and back) and √3·R·I for three-phase. Resistance only; in thick AC cables the reactance adds to the drop. Typical limits are 3–5 %.'] });
 
 /* ---------- converters ---------- */
 T({ id: 't_db', cat: 'tcnv', gl: 't_db', ab: 'dB', pt: 'Conversor de decibéis', en: 'Decibel converter', kw: 'db dbm dbw dbv dbu dbuv decibel ganho potência',
@@ -962,7 +965,7 @@ const BAND_ROLE = {
 function allowed(role, ind) {
   if (role === 'd') return COL.filter(c => c[4] !== null);
   if (role === 'm') return COL.filter(c => c[5] !== null && (ind ? c[5] <= 4 : true));
-  if (role === 't') return COL.filter(c => c[6] !== null && (ind ? ['bk', 'bn', 'rd', 'or', 'ye', 'gd', 'sv', 'no'].includes(c[0]) : c[0] !== 'bk'));
+  if (role === 't') return COL.filter(c => ind ? LTOL[c[0]] != null : c[6] !== null && c[0] !== 'bk');
   return COL.filter(c => c[7] !== null);
 }
 function resistorSvg(bands, ind) {
@@ -1001,10 +1004,10 @@ function renderColor(def, host, ind) {
     } else {
       h += `<div class="sec ins"><div class="cap">${esc(tx(['Entradas', 'Inputs']))}</div>
         <div class="it"><div class="lb">${esc(ind ? tx(['Indutância', 'Inductance']) : tx(['Resistência', 'Resistance']))}<small>${esc(tx(['Aceita sufixos: 4k7, 10u…', 'Accepts suffixes: 4k7, 10u…']))}</small></div><div class="vv"><input class="inp" id="cv" inputmode="decimal" value="${esc(dec(String(+(st.v / (ind ? 1e-6 : 1)).toPrecision(6))))}"><span class="u">${ind ? 'µH' : 'Ω'}</span></div></div>
-        <div class="it"><div class="lb">${esc(tx(['Tolerância', 'Tolerance']))}</div><div class="vv"><select class="inp" id="ct">${(ind ? ['5', '10', '20'] : ['1', '2', '5', '10', '0.5', '0.25', '0.1', '0.05']).map(t => `<option value="${t}"${t === st.tol ? ' selected' : ''}>±${dec(t)} %</option>`).join('')}</select></div></div></div>
+        <div class="it"><div class="lb">${esc(tx(['Tolerância', 'Tolerance']))}</div><div class="vv"><select class="inp" id="ct">${(ind ? ['1', '2', '3', '4', '5', '10', '20'] : ['1', '2', '5', '10', '0.5', '0.25', '0.1', '0.05']).map(t => `<option value="${t}"${t === st.tol ? ' selected' : ''}>±${dec(t)} %</option>`).join('')}</select></div></div></div>
         <div id="cres"></div>`;
     }
-    host.innerHTML = h + `<div class="sec"><div class="cap">${esc(tx(['Como ler', 'How to read']))}</div><div class="note">${esc(tx(ind ? ['As duas primeiras faixas são algarismos, a terceira é o multiplicador e o resultado sai em µH; a quarta é a tolerância. Dourado como multiplicador vale ×0,1 e prateado ×0,01. Alguns indutores militares têm uma faixa prateada larga antes das demais, que só identifica o tipo.', 'The first two bands are digits, the third is the multiplier and the result is in µH; the fourth is the tolerance. Gold as a multiplier means ×0.1 and silver ×0.01. Some military inductors have a wide silver band before the others, which only marks the type.'] : ['Leia a partir da faixa mais perto da ponta; a de tolerância costuma ser mais afastada. 4 faixas: 2 algarismos, multiplicador e tolerância. 5 faixas: 3 algarismos, multiplicador e tolerância. 6 faixas: igual a 5, mais o coeficiente de temperatura. Com 3 faixas, a tolerância é ±20 %.', 'Read from the band nearest an end; the tolerance band is usually set apart. 4 bands: 2 digits, multiplier and tolerance. 5 bands: 3 digits, multiplier and tolerance. 6 bands: as 5, plus the temperature coefficient. With 3 bands, the tolerance is ±20 %.']))}</div></div>`;
+    host.innerHTML = h + `<div class="sec"><div class="cap">${esc(tx(['Como ler', 'How to read']))}</div><div class="note">${esc(tx(ind ? ['As duas primeiras faixas são algarismos, a terceira é o multiplicador e o resultado sai em µH; a quarta é a tolerância. Dourado como multiplicador vale ×0,1 e prateado ×0,01. Tolerância: marrom ±1 %, vermelho ±2 %, laranja ±3 %, amarelo ±4 %, dourado ±5 %, prateado ±10 %, preto ou sem faixa ±20 %. Alguns indutores militares têm uma faixa prateada larga antes das demais, que só identifica o tipo.', 'The first two bands are digits, the third is the multiplier and the result is in µH; the fourth is the tolerance. Gold as a multiplier means ×0.1 and silver ×0.01. Tolerance: brown ±1 %, red ±2 %, orange ±3 %, yellow ±4 %, gold ±5 %, silver ±10 %, black or no band ±20 %. Some military inductors have a wide silver band before the others, which only marks the type.'] : ['Leia a partir da faixa mais perto da ponta; a de tolerância costuma ser mais afastada. 4 faixas: 2 algarismos, multiplicador e tolerância. 5 faixas: 3 algarismos, multiplicador e tolerância. 6 faixas: igual a 5, mais o coeficiente de temperatura. Com 3 faixas, a tolerância é ±20 %.', 'Read from the band nearest an end; the tolerance band is usually set apart. 4 bands: 2 digits, multiplier and tolerance. 5 bands: 3 digits, multiplier and tolerance. 6 bands: as 5, plus the temperature coefficient. With 3 bands, the tolerance is ±20 %.']))}</div></div>`;
     host.querySelectorAll('.seg button').forEach(b => b.onclick = () => { const n = b.parentElement.dataset.n; st[n] = n === 'n' ? +b.dataset.v : b.dataset.v; save(); draw(); });
     host.querySelectorAll('.swc').forEach(b => b.onclick = () => { st.b[+b.dataset.i] = b.dataset.c; save(); draw(); });
     if (st.mode === 'enc') {
@@ -1019,7 +1022,7 @@ function renderColor(def, host, ind) {
 }
 function decodeBands(bands, roles, ind) {
   let d = '', m = 0, tol = 20, tc = null;
-  roles.forEach((r, i) => { const c = colBy(bands[i]); if (r === 'd') d += c[4]; else if (r === 'm') m = c[5]; else if (r === 't') tol = c[6]; else tc = c[7]; });
+  roles.forEach((r, i) => { const c = colBy(bands[i]); if (r === 'd') d += c[4]; else if (r === 'm') m = c[5]; else if (r === 't') tol = tolOf(c, ind); else tc = c[7]; });
   if (roles.length === 3) tol = 20;
   let v = +d * Math.pow(10, m);
   if (ind) v *= 1e-6;
@@ -1032,7 +1035,7 @@ function decodeBands(bands, roles, ind) {
 }
 function encodeHtml(v, tol, ind) {
   const base = ind ? v * 1e6 : v;
-  const tolKey = COL.find(c => c[6] === +tol && c[0] !== 'bk');
+  const tolKey = COL.find(c => tolOf(c, ind) === +tol && c[0] !== 'bk');
   const mk = digits => {
     if (!(base > 0)) return null;
     let e = Math.floor(Math.log10(base) + 1e-9) - (digits - 1);

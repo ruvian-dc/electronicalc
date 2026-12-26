@@ -331,19 +331,38 @@ function getFmt(code) {
   }
   return r;
 }
+// Excel rounds the 15-digit decimal half away from zero (4.925 → 4.93); toFixed alone rounds the binary value (4.92). x ≥ 0
+function fixed(x, nd) {
+  if (x && x < 1e15 && nd < 15) {
+    const [m, e] = x.toExponential(14).split('e'), y = Math.round(+(m + 'e' + (+e + nd)));
+    if (y <= Number.MAX_SAFE_INTEGER) x = +(y + 'e-' + nd);
+  }
+  return x.toFixed(Math.min(nd, 20));
+}
 function groupThou(s, sep) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, sep); }
+const condOk = ([o, b], x) => o === '>' ? x > b : o === '<' ? x < b : o === '>=' ? x >= b : o === '<=' ? x <= b : o === '=' ? x === b : x !== b;
 function fmtNumber(x, code, loc) {
   const dsep = loc === 'pt' ? ',' : '.', tsep = loc === 'pt' ? '.' : ',';
   if (code === undefined || code === null) code = 'General';
   const secs = getFmt(code);
   if (secs.general || !secs[0]) return genDisp(x, loc);
   let sec = secs[0], neg = false;
-  if (secs.length >= 2 && !secs[0].cond) {
+  if (secs.some(s => s.cond)) {
+    // as in Excel: the conditions are tried in order, the section without one takes the rest,
+    // and the minus sign is left out only where the condition admits no positive number
+    const S = secs.slice(0, 3), C = S.map((s, k) => s.cond || (k ? null : ['>', 0]));
+    let k = C.findIndex(c => c && condOk(c, x));
+    if (k < 0) k = C.findIndex(c => !c);
+    if (k < 0) return genDisp(x, loc);
+    sec = S[k];
+    if (x < 0) {
+      const c = C[k], o = S.length === 2 && C[0];
+      neg = c ? (c[0] === '<' && c[1] <= 0) || (c[0] === '<=' && c[1] < 0) : !!o && ((/^>/.test(o[0]) && o[1] <= 0) || (o[0] === '<' && o[1] < 0));
+      if (neg) x = -x;
+    }
+  } else if (secs.length >= 2) {
     if (x < 0) { sec = secs[1]; neg = true; x = -x; }
     else if (x === 0 && secs.length >= 3) sec = secs[2];
-  } else if (secs[0].cond) {
-    const c = secs[0].cond, ok = c[0] === '>' ? x > c[1] : c[0] === '<' ? x < c[1] : c[0] === '>=' ? x >= c[1] : c[0] === '<=' ? x <= c[1] : c[0] === '=' ? x === c[1] : x !== c[1];
-    if (!ok && secs[1]) { sec = secs[1]; if (x < 0 && !secs[1].cond) { neg = true; x = -x; } }
   }
   if (/general/i.test(sec.pre + sec.post) && !sec.hasNum) return genDisp(x, loc);
   if (!sec.hasNum) return sec.pre + sec.post;
@@ -362,11 +381,11 @@ function fmtNumber(x, code, loc) {
       else e = e - (Math.max(1, sec.intPh.replace(/[#?]/g, '').length || 1) - 1);
       m = x / Math.pow(10, e);
       // rounding overflow
-      let mr = Number(m.toFixed(nd));
+      let mr = Number(fixed(m, nd));
       const lim = eng ? Math.pow(10, nInt) : Math.pow(10, Math.max(1, sec.intPh.replace(/[#?]/g, '').length || 1));
       if (mr >= lim) { e += eng ? nInt : 1; m = x / Math.pow(10, e); }
     }
-    let ms = m.toFixed(nd);
+    let ms = fixed(m, nd);
     if (sec.decPh.includes('#')) ms = trimOpt(ms, sec.decPh);
     let [ip, dp] = ms.split('.');
     if (sec.intPh.replace(/[#?]/g, '').length === 0 && ip === '0' && x !== 0) ip = '0';
@@ -376,7 +395,7 @@ function fmtNumber(x, code, loc) {
     while (es.length < sec.expPh.length) es = '0' + es;
     body += 'E' + (e < 0 ? '-' : (sec.expSign === '+' ? '+' : '')) + es;
   } else {
-    let s = x.toFixed(Math.min(nd, 20));
+    let s = fixed(x, nd);
     if (Math.abs(x) >= 1e21) s = x.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: nd });
     if (sec.decPh.includes('#') || sec.decPh.includes('?')) s = trimOpt(s, sec.decPh);
     let [ip, dp] = s.split('.');

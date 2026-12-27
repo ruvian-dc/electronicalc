@@ -19,8 +19,8 @@ const STR = {
   pt: {
     saveFail: 'Não deu para guardar este valor: a memória do app está cheia.', expl: 'Explicação', guide: 'Qual calculadora usar?', guideSub: 'Responda e chegue na calculadora certa',
     gdBtn: 'Guiar o projeto', gdSub: 'Diga o que você quer e a calculadora é preenchida', gdFill: 'Preencher a calculadora', gdFillSub: 'Leva os valores deste projeto para a aba Principal',
-    gdIntro: 'Responda às perguntas e confira se o pedido pode ser atendido. Depois toque em “Preencher a calculadora”, no topo, para ver o projeto pronto na aba Principal.',
-    gdDone: 'Preenchida pelo guia', gdDoneSub: 'Toque para voltar aos valores de antes', gdBack: 'Valores de antes restaurados', gdBad: 'Confira os valores digitados nas perguntas',
+    gdIntro: 'Responda às perguntas e confira se o pedido pode ser atendido. Depois toque em “Preencher a calculadora”, no topo, para ver o projeto pronto na aba Principal. Os resistores são ajustados até o valor escolhido concordar com o calculado, com os valores E12, E24 ou ideais que você escolher.',
+    gdDone: 'Preenchida pelo guia', gdDoneSub: 'Toque para voltar aos valores de antes', gdBack: 'Valores de antes restaurados', gdGain: (a, b) => `Ganho pedido na carga: ${a}. Ganho total obtido: ${b}.`, gdGainF: v => `O campo “Ganho desejado” recebeu ${v} porque ali o ganho é sem carga, antes das perdas na fonte de sinal e na carga.`, gdBad: 'Confira os valores digitados nas perguntas',
     gdFar: 'O pedido não pode ser atendido por completo. Preencher mesmo assim com o projeto mais próximo?',
     app: 'ElectroniCalc', search: 'Buscar calculadora…', deriv: 'Derivação', derivs: 'Derivações', reset: 'Restaurar',
     resetQ: 'Restaurar todos os valores de entrada desta calculadora para os padrões da planilha?', grid: 'Planilha', form: 'Formulário',
@@ -49,8 +49,8 @@ const STR = {
   en: {
     saveFail: 'This value could not be saved: the app storage is full.', expl: 'Explanation', guide: 'Which calculator should I use?', guideSub: 'Answer and get to the right calculator',
     gdBtn: 'Guide the design', gdSub: 'Say what you want and the calculator is filled in', gdFill: 'Fill in the calculator', gdFillSub: 'Takes the values of this design to the Main tab',
-    gdIntro: 'Answer the questions and check whether the request can be met. Then tap “Fill in the calculator”, at the top, to see the finished design in the Main tab.',
-    gdDone: 'Filled in by the guide', gdDoneSub: 'Tap to go back to the previous values', gdBack: 'Previous values restored', gdBad: 'Check the values typed in the questions',
+    gdIntro: 'Answer the questions and check whether the request can be met. Then tap “Fill in the calculator”, at the top, to see the finished design in the Main tab. The resistors are adjusted until the chosen value agrees with the calculated one, with the E12, E24 or ideal values you choose.',
+    gdDone: 'Filled in by the guide', gdDoneSub: 'Tap to go back to the previous values', gdBack: 'Previous values restored', gdGain: (a, b) => `Gain requested at the load: ${a}. Total gain obtained: ${b}.`, gdGainF: v => `The “Desired gain” field received ${v} because there the gain is without a load, before the losses in the signal source and in the load.`, gdBad: 'Check the values typed in the questions',
     gdFar: 'The request cannot be fully met. Fill in anyway with the closest design?',
     app: 'ElectroniCalc', search: 'Search calculators…', deriv: 'Derivation', derivs: 'Derivations', reset: 'Reset',
     resetQ: 'Reset every input of this calculator to the spreadsheet defaults?', grid: 'Sheet', form: 'Form',
@@ -866,10 +866,71 @@ function guideFill() {
   const B = calc.B, g = guideOf(B), vals = g.fill.map(x => B.v(x.from));
   if (vals.some(v => typeof v !== 'number' || !isFinite(v))) { toast(T('gdBad')); return; }
   if (statusClass(B.v(XL.cid(g.s, g.ver + 1, 2)), '') === 'bad' && !confirm(T('gdFar'))) return;
-  B._undo = g.fill.map(x => [x.to, B.consts.get(x.to)]);
-  guidePut(B, g.fill.map((x, i) => [x.to, +vals[i].toPrecision(12)]));
+  const q = guideAsk(B, g), ser = /^E(12|24)$/.test(q.ser) ? q.ser : '';
+  B._undo = g.fill.map(x => [x.to, B.consts.get(x.to)]); B._undoSer = LS.get('eser_' + B.id, null);
+  if (ser) guideSer(B, ser);
+  g.fill.forEach((x, i) => B.set(x.to, +vals[i].toPrecision(ser ? 12 : 6))); B.calc();
+  guideSettle(B, g, vals, ser);
+  guidePut(B, g.fill.map(x => [x.to, B.consts.get(x.to)]));
+  B._gdMsg = guideMsg(B, g, q.gain);
   replaceRoute(`#/c/${calc.id}/${g.main}`, 1); window.scrollTo(0, 0);
 }
+// the answers that the filling needs: series of the components and gain at the load (followers have no gain question)
+function guideAsk(B, g) {
+  const at = re => { const c = B.meta.sheets[g.s].cells.find(c => c[1] === 1 && c[0] > g.ask && c[0] < g.ver && typeof c[4] === 'string' && re.test(c[4])); return c ? B.v(XL.cid(g.s, c[0], 2)) : null; };
+  return { ser: at(/^(Valores dos componentes|Component values)$/), gain: at(/^(Ganho desejado|Desired gain)/) };
+}
+function guideSer(B, ser) {
+  if (ser) LS.set('eser_' + B.id, ser); else localStorage.removeItem('eser_' + B.id);
+  for (const L of ['pt', 'en']) { const o = books[B.id + '_' + L]; if (o) { applySeries(o); o.calc(); o._wide = null; } }
+}
+// chosen value ← value the Principal/Main tab calculates for it, again and again until nothing changes: each chosen resistor
+// moves the quiescent point and, with it, the value calculated for the others. ser: 'E12', 'E24' or '' (exact values)
+function guideSettle(B, g, vals, ser) {
+  const cells = B.meta.sheets[g.main].cells, lab = r => { const c = cells.find(c => c[0] === r && c[1] === 1); return c ? String(c[4]) : ''; };
+  const pairs = [], caps = devPairs(B, g.main).filter(p => p.cap).map(p => [p.inp.id, p.th.id]).filter(p => g.fill.some(x => x.to === p[0]));
+  g.fill.forEach((x, i) => {
+    const r = Math.floor(x.to / 1000) % 10000, l = lab(r);
+    if (x.to % 1000 !== 2 || r < 21 || !(vals[i] > 0)) return;   // 0: resistor left out (self-bias, no R_BE)
+    if (/^(Escolha|Choose)/.test(l) && cells.some(k => k[0] === r - 1 && k[1] === 2 && k[4] === 'f')) pairs.push([x.to, XL.cid(g.main, r - 1, 2)]);
+    else if (/^(Resistor de (dreno|fonte)|(Drain|Source) resistor)$/.test(l)) { const t = cells.find(k => k[1] === 1 && String(k[4]).startsWith(l + ' (t')); if (t) pairs.push([x.to, XL.cid(g.main, t[0], 2)]); }
+  });
+  const T0 = ser ? [...ESER[ser].map(Number).filter(m => m >= 1 && m < 10), 10] : null;
+  const round = (v, up) => {
+    if (!T0) return +v.toPrecision(6);
+    const d = 10 ** Math.floor(Math.log10(v) + 1e-9), m = v / d;
+    const b = up ? T0.find(x => x >= m * (1 - 1e-6)) || 10 : T0.reduce((a, x) => Math.abs(Math.log(x / m)) < Math.abs(Math.log(a / m)) ? x : a);
+    return +(b * d).toPrecision(6);
+  };
+  const good = t => typeof t === 'number' && isFinite(t) && t > 0, now = () => pairs.map(p => B.consts.get(p[0]));
+  const err = () => pairs.reduce((a, p) => a + (good(B.v(p[1])) ? Math.abs(Math.log(B.consts.get(p[0]) / B.v(p[1]))) : 9), 0);
+  const seen = []; let best = { e: err(), v: now() };
+  for (let n = 0; n < 60; n++) {
+    let ch = false;
+    for (const [c, t] of pairs) {
+      const v = B.v(t); if (!good(v)) continue;
+      const w = round(v); if (Math.abs(w / B.consts.get(c) - 1) > 1e-9) { B.set(c, w); B.calc(); ch = true; }
+    }
+    if (!ch) { if (err() < 9 || best.e >= 9) best = null; break; }   // settled; rounding that left a resistor without a solution goes back to the best set
+    const k = now().join(), e = err();
+    if (e < best.e || best.e >= 9) best = { e, v: now() };
+    if (seen.includes(k)) break;   // two neighbouring values taking turns: the closest set stays
+    seen.push(k);
+  }
+  if (best) { pairs.forEach((p, i) => B.set(p[0], best.v[i])); B.calc(); }
+  for (const [c, t] of caps) { const v = B.v(t); if (good(v) && (!ser || B.consts.get(c) < v * 0.999)) B.set(c, round(v, true)); }
+  B.calc();
+}
+// what became of the gain that was asked for: the field of the Principal/Main tab is the gain without a load
+function guideMsg(B, g, ask) {
+  if (typeof ask !== 'number') return '';
+  const cells = B.meta.sheets[g.main].cells, f = v => fmtG(v, B.lang);
+  const tot = cells.find(c => c[1] === 4 && /^(Ganho de tensão total|Overall voltage gain)$/.test(c[4])), got = tot && B.v(XL.cid(g.main, tot[0], 5));
+  if (typeof got !== 'number' || !isFinite(got)) return '';
+  const fld = cells.find(c => c[1] === 1 && /^(Ganho desejado|Desired gain)/.test(c[4])), v = fld && B.v(XL.cid(g.main, fld[0], 2));
+  return T('gdGain')(f(ask), f(Math.abs(got))) + (typeof v === 'number' ? ' ' + T('gdGainF')(f(v)) : '');
+}
+const fmtG = (v, l) => { const t = String(+v.toPrecision(3)); return l === 'pt' ? t.replace('.', ',') : t; };
 function guidePut(B, list) {
   let ok = true;
   for (const [c, v] of list) { B.set(c, v); ok = STO.set(B, c, v) && ok; }
@@ -880,7 +941,7 @@ function bindGuide(body, B) {
   const on = (id, f) => { const b = body.querySelector('#' + id); if (b) b.onclick = f; };
   on('gdgo', () => replaceRoute(`#/c/${calc.id}/${guideOf(B).s}`, -1));
   on('gdfill', guideFill);
-  on('gdundo', () => { guidePut(B, B._undo); B._undo = null; renderSheet(); toast(T('gdBack')); });
+  on('gdundo', () => { guidePut(B, B._undo); guideSer(B, B._undoSer); B._undo = null; B._gdMsg = ''; renderSheet(); toast(T('gdBack')); });
 }
 function sheetModel(B, s) {
   const sh = B.meta.sheets[s];
@@ -966,6 +1027,7 @@ function fixTxt(B, s) {
   if (B.lang === 'pt') s = fixPT(s);
   s = appWord(B, s);
   s = s.replace('mostra os valores prontos para copiar para a aba Principal', 'preenche a aba Principal com o projeto').replace('shows the values ready to copy to the Main tab', 'fills in the Main tab with the design');   // here a button copies them
+  if (s === 'E24' || /\bE12\b.*\bE24\b/s.test(s) && !/^\s*(Valor comercial|Nearest standard)/m.test(s)) return supUnit(s.replace(/ -> /g, ' → '));   // the guide's own choice of series
   if (B._ser && B._ser !== 'E24') s = s.replace(/\bE24\b/g, B._ser);
   // the how-to text explains the choice instead of naming one series (the workbooks only have E24)
   if (B._ser && /E(12|24)/.test(s)) s = s.replace(/Valor comercial(?: mais próximo)? \(E\d+\): a \S+ sugere o valor (?:comercial )?E\d+ mais próximo para ([^.]+)\./, 'Valor comercial mais próximo: a calculadora sugere o valor mais próximo da série escolhida, E12 ou E24, para $1. Para trocar de série, use os botões E12 e E24 no título dessa seção ou o menu ⋮.')
@@ -2198,7 +2260,7 @@ function renderSheet() {
     }
   } else {
     const gd = guideOf(B);
-    if (gd && gd.main === s) out.push(B._undo ? guideCard('gdundo', IC.reset, 'gdDone', 'gdDoneSub') : '', guideCard('gdgo', IC.guide, 'gdBtn', 'gdSub'));
+    if (gd && gd.main === s) out.push(B._undo ? guideCard('gdundo', IC.reset, 'gdDone', 'gdDoneSub') + (B._gdMsg ? `<div class="note loose" id="gdmsg">${esc(B._gdMsg)}</div>` : '') : '', guideCard('gdgo', IC.guide, 'gdBtn', 'gdSub'));
     if (gd && gd.s === s) out.push(guideCard('gdfill', IC.guide, 'gdFill', 'gdFillSub'), `<div class="note loose">${esc(T('gdIntro'))}</div>`);
     for (const gr of groups) {
       if (!gr.items.length && gr.hdr && gr !== banner && /:( |$)/.test(gr.hdr.txt)) { out.push(`<div class="note loose">${inl(gr.hdr.txt)}</div>`); continue; }   // "Total: 24 transistores…" is a line of text

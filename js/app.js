@@ -2377,7 +2377,9 @@ function pfxButton(B, c, unit, lab) {
 function comment(B, c) { const M = sheetModel(B, calc.s); const t = c && M.cm[c.id]; return t ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(supUnit(t))}">i</span>` : ''; }
 
 // "Escolha o valor real" right under a calculated value: flag a chosen value far from the calculated one
-const CHOSEN = /^(escolha o valor real|choose the actual value)$/i;
+const CHOSEN = /^(escolha o valor real|choose the actual value)( \((ignorado|ignored)[^)]*\))?$/i;
+// also "Resistor de dreno" right under "Resistor de dreno (teórico, …)"
+const chosenOf = (lab, calcLab) => CHOSEN.test(lab.trim()) || !!lab.trim() && String(calcLab).startsWith(lab.trim() + ' (t');
 const DEV_WARN = 0.10, DEV_BAD = 0.30;   // E12 rounding stays within ~10 %; beyond 30 % the design targets drift visibly
 let lastCalcOut = null, lastCalcCap = false, lastCalcLab = '';
 function renderItem(B, sg) {
@@ -2396,7 +2398,7 @@ function renderItem(B, sg) {
   if (v.inp) {
     vh = inputHtml(B, v, '', CHOSEN.test(lab.trim()) && lastCalcLab ? lastCalcLab + ' — ' + lab : lab).replace('<', `<span hidden data-cid="${v.id}"></span><`);
     pfxh = pfxButton(B, v, unit, lab);
-    if (lastCalcOut && CHOSEN.test(lab.trim()) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
+    if (lastCalcOut && chosenOf(lab, lastCalcLab) && isNumCell(B, v)) { Object.assign(calc.refs[calc.refs.length - 1], { dev: lastCalcOut, cap: lastCalcCap || isCapUnit(unit) }); devh = ' <span class="dev badge" hidden></span>'; }
     lastCalcOut = null;
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); lastCalcLab = lab; }
   const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${escSup(unit)}</span>` : '';
@@ -2678,15 +2680,15 @@ const isCapUnit = u => /F$/.test((u || '').trim());
 function devPairs(B, s) {
   const cache = B._devPairs || (B._devPairs = {});
   if (cache[s]) return cache[s];
-  const out = []; let last = null, lastCap = false;
+  const out = []; let last = null, lastCap = false, lastLab = '';
   const sh = B.meta.sheets[s];
   if (sh.state === 'visible' && !sh.virt && sh.cells.some(c => c[5] === 1)) {
     for (const b of analyze(B, s)) {
       if (b.type !== 'item' || !b.seg.vals.length) continue;
       const v = b.seg.vals[0];
       const su = segUnit(B, b.seg);
-      if (v.inp) { if (last && CHOSEN.test(su.lab.trim()) && isNumCell(B, v)) out.push({ inp: v, th: last, cap: lastCap || isCapUnit(su.unit) }); last = null; }
-      else { last = v.f ? v : null; lastCap = isCapUnit(su.unit); }
+      if (v.inp) { if (last && chosenOf(su.lab, lastLab) && isNumCell(B, v)) out.push({ inp: v, th: last, cap: lastCap || isCapUnit(su.unit) }); last = null; }
+      else { last = v.f ? v : null; lastCap = isCapUnit(su.unit); lastLab = su.lab; }
     }
   }
   return (cache[s] = out);

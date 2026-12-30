@@ -161,6 +161,8 @@ async function getBook(id, L) {
   // quantization error: a live drawing of how each sample becomes a code
   if (id === 'quant' && window.QuantViz && !B.meta.sheets.some(x => x.virt === 'viz'))
     B.meta.sheets.push({ name: L === 'pt' ? 'Visualização' : 'Visual', state: 'visible', virt: 'viz', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // the last tab varies the inputs and shows how the results answer (js/sweep.js)
+  B.meta.sheets.push({ name: SWEEP.name(L), state: 'visible', virt: 'sweep', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
   if (id === 'mirror') for (const sh of B.meta.sheets) {
     const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
@@ -1390,7 +1392,7 @@ async function showCalc(id, s, gridMode) {
   try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x, i]) => x.state === 'visible' && tabShown(B, i));
   { // the circuit tab goes right before the first tab with inputs
-    const k = visible.findIndex(([x]) => x.virt);
+    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep');
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
     const g = guideOf(B), gk = g ? visible.findIndex(([, i]) => i === g.s) : -1;   // and the guide right before the tab it fills in
     if (gk >= 0) { const [v] = visible.splice(gk, 1); visible.splice(visible.findIndex(([, i]) => i === g.main), 0, v); }
@@ -2149,6 +2151,7 @@ function renderSheet() {
     return;
   }
   if (B.meta.sheets[s].virt === 'img') { $('#keys').hidden = true; body.innerHTML = renderImages(B); bindImages(body); refreshDev(B); return; }
+  if (B.meta.sheets[s].virt === 'sweep') { $('#keys').hidden = true; SWEEP.render(B, body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
   if ((guideOf(B) || {}).s === s) $('#keys').hidden = true; else renderKeys(B, blocks);   // the results of the current design would pass for the answer to the questions
@@ -2861,6 +2864,7 @@ function refresh() {
   refreshKeys(B);
   refreshDev(B);
   for (const x of calc.charts) {
+    if (x.sweep) continue;   // drawn by js/sweep.js
     const d = XChart.chartData(x.spec, B, B.lang); limChart(B, x.spec, d);
     d.title = fixTxt(B, d.title);
     for (const sr of d.series) { sr.name = fixTxt(B, sr.name); for (const p of sr.pts) if (typeof p[3] === 'string') p[3] = fixTxt(B, p[3]); }
@@ -3147,6 +3151,7 @@ figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;displa
 .qv2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qvs{border:1px solid #d7dde6;border-radius:6px;padding:6px 9px;margin:6px 0}
 .qvs h4{margin:6px 0 3px;font-size:10pt;color:#1F3864}.qvr{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;gap:2px 8px;padding:2px 0;border-top:1px solid #edf0f4;font-size:8.5pt;break-inside:avoid}
 .qvr .qa{font-style:italic}.qvr .qc{text-align:right}.qvr .ok{color:#2e7d32}.qvr .bad{color:#c62828}.qvnote{font-size:8.5pt;color:#5b6573}
+.rch figcaption small{display:block;font-weight:400}
 math{font-size:1em}`;
 function reportHtml(B, name, notes) {
   const it = itemOf(B.id);
@@ -3168,7 +3173,7 @@ function reportHtml(B, name, notes) {
   let body = '';
   for (const s of sheets) {
     const sh = B.meta.sheets[s];
-    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'viz' ? reportViz(B) : reportSheet(B, s);
+    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'viz' ? reportViz(B) : sh.virt === 'sweep' ? SWEEP.report(B) : reportSheet(B, s);
     if (h) body += `<h2>${esc(sh.name)}</h2>${h}`;
   }
   const url = REP_URL + projectCode(B, name);
@@ -3244,6 +3249,8 @@ document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
 const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3');
 if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
+SWEEP.init({ stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
+  dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
 lastDepth = depth();
 navLabels();
 route();

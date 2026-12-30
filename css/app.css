@@ -664,3 +664,29 @@ body.haskbar #view { padding-bottom: 130px; }
 .guide h2 { font-size: 18px; margin: 10px 2px 12px; }
 .guide .rowc .sb { white-space: normal; }
 .guide .rowc { margin: 10px 0; }
+/* Varreduras (js/sweep.js) */
+.swp { padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.sh + .swp { border-top: 0; }
+.swh { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.swh > div { flex: 1; min-width: 0; } .swh small, .sh > span > small, .pk small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+.swh small, .pk small { color: var(--mute); } .sh > span > small { opacity: .8; }
+.swh .ic, .it > .ic { flex: none; width: 40px; height: 40px; margin: -6px -8px -6px 0; border: 0; background: none; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
+.swh .ic svg, .it > .ic svg { width: 20px; height: 20px; fill: currentColor; }
+.swtag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 9px; background: var(--chip); color: var(--acc); font-size: 11.5px; font-weight: 600; }
+.swf { display: grid; grid-template-columns: 1fr 1fr 74px; gap: 8px; margin-bottom: 10px; }
+.swf label { font-size: 12px; color: var(--mute); min-width: 0; } .swf label > span { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.swf .inp { width: 100%; min-width: 0; max-width: none; } .swf i { font-style: normal; flex: none; }
+.swp .seg { margin: 0; } .swx { margin-top: 10px; }
+.swo { display: flex; flex-wrap: wrap; gap: 6px; }
+.swb { padding: 10px 12px; border-top: 1px solid var(--line); }
+.seg.sws { margin-left: 0; margin-right: 0; } #sheetbody > .seg.sws { margin-bottom: 4px; }
+.swl { font-weight: 700; font-size: 13.5px; margin: 8px 6px 6px; }
+.pkt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 16px; position: sticky; top: 0; z-index: 3; background: var(--card); }
+.pks { margin: 4px 16px 8px; }
+.pkh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 16px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--mute); text-align: left; cursor: pointer; }
+.pkh span { flex: 1; min-width: 0; } .pkh em { font-style: normal; font-weight: 600; font-size: 12px; } .pkh .chev { flex: none; width: 20px; height: 20px; } .pkh .chev svg { width: 20px; height: 20px; fill: currentColor; } .pkh.shut .chev { transform: rotate(-90deg); }
+.mi.pk { justify-content: space-between; padding: 10px 16px; font-size: 14.5px; } .mi.pk > span:first-child { flex: 1; min-width: 0; } .mi.pk[aria-pressed=true] { background: var(--chip); }
+
+table.t.swt th { min-width: 84px; max-width: 170px; font-size: 12px; }
+table.t.swt th.tp span { position: sticky; left: 46vw; } table.t.swt th.tp { max-width: none; text-align: left; white-space: nowrap; } table.t.swt th.sb { white-space: nowrap; font-weight: 600; text-align: right; position: static; }
+.note.loose.swbad { color: var(--bad, #c0392b); } .note.swn { padding-top: 0; padding-bottom: 8px; border: 0; } table.t.swt th:first-child { min-width: 104px; } .rch figcaption small { display: block; font-weight: 400; }

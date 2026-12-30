@@ -136,9 +136,12 @@ class Chart {
     const sy = scale('y', rng('y', p => p[1]));
     const hasY2 = vis.some(s => s.y2);
     const sy2 = hasY2 ? scale('y2', rng('y2', p => p[1])) : null;
-    const fmtT = v => this.loc(eng(v, 3));
-    let wl = 0; for (const t of sy.ticks) wl = Math.max(wl, g.measureText(fmtT(t)).width);
-    let wr = 0; if (sy2) for (const t of sy2.ticks) wr = Math.max(wr, g.measureText(fmtT(t)).width);
+    const digits = new Map();   // as many digits as the ticks need to be told apart ("12,9 12,9 13" → "12,85 12,9 12,95")
+    const nDig = sc => { if (sc.log || !sc.ticks || sc.ticks.length < 2) return 3; let n = 3; const st = Math.abs(sc.ticks[1] - sc.ticks[0]); while (n < 9 && sc.ticks.some(t => Math.abs(+t.toPrecision(n) - t) > st * 0.02)) n++; return n; };
+    for (const sc of [sx, sy, sy2]) if (sc) digits.set(sc, nDig(sc));
+    const fmtT = (v, sc) => this.loc(eng(v, digits.get(sc) || 3));
+    let wl = 0; for (const t of sy.ticks) wl = Math.max(wl, g.measureText(fmtT(t, sy)).width);
+    let wr = 0; if (sy2) for (const t of sy2.ticks) wr = Math.max(wr, g.measureText(fmtT(t, sy2)).width);
     const padL = Math.ceil(wl) + 10 + (ax.y && ax.y.title ? 14 : 0), padR = sy2 ? Math.ceil(wr) + 10 + (ax.y2 && ax.y2.title ? 14 : 0) : 12;
     const padT = 8, padB = 22 + (ax.x && ax.x.title ? 14 : 0);
     const pw = W - padL - padR, ph = H - padT - padB;
@@ -155,13 +158,13 @@ class Chart {
     // grid
     g.strokeStyle = grid; g.lineWidth = 1; g.fillStyle = mute;
     g.textAlign = 'right'; g.textBaseline = 'middle';
-    for (const t of sy.ticks) { const y = Math.round(Y(t)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); g.fillText(fmtT(t), padL - 5, y); }
+    for (const t of sy.ticks) { const y = Math.round(Y(t)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); g.fillText(fmtT(t, sy), padL - 5, y); }
     if (sy.log) { g.globalAlpha = 0.45; for (let e = Math.log10(sy.lo); e < Math.log10(sy.hi); e++) for (let k = 2; k < 10; k++) { const y = Math.round(Y(k * Math.pow(10, e))) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); } g.globalAlpha = 1; }
-    if (sy2) { g.textAlign = 'left'; for (const t of sy2.ticks) g.fillText(fmtT(t), padL + pw + 5, Y2(t)); }
+    if (sy2) { g.textAlign = 'left'; for (const t of sy2.ticks) g.fillText(fmtT(t, sy2), padL + pw + 5, Y2(t)); }
     g.textAlign = 'center'; g.textBaseline = 'top';
     if (!isBar && !d.categorical) {
       let lastX = -1e9;
-      for (const t of sx.ticks) { const x = Math.round(X(t)) + 0.5; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke(); const lab = fmtT(t), w = g.measureText(lab).width; if (x - w / 2 > lastX + 4) { g.fillText(lab, x, padT + ph + 5); lastX = x + w / 2; } }
+      for (const t of sx.ticks) { const x = Math.round(X(t)) + 0.5; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke(); const lab = fmtT(t, sx), w = g.measureText(lab).width; if (x - w / 2 > lastX + 4) { g.fillText(lab, x, padT + ph + 5); lastX = x + w / 2; } }
       if (sx.log) { g.globalAlpha = 0.45; for (let e = Math.log10(sx.lo); e < Math.log10(sx.hi); e++) for (let k = 2; k < 10; k++) { const x = Math.round(X(k * Math.pow(10, e))) + 0.5; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke(); } g.globalAlpha = 1; }
     } else {
       const n = Math.round(sx.hi + 0.5); const step = Math.max(1, Math.ceil(n * 40 / pw));

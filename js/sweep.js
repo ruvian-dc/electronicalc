@@ -1,0 +1,360 @@
+/* sweep.js — aba "Varreduras": varia um ou mais campos de entrada e mostra como os resultados escolhidos respondem.
+   Os valores do projeto não mudam: cada ponto troca as entradas, lê os resultados e devolve tudo antes de seguir. */
+'use strict';
+window.SWEEP = (function () {
+let A = null, runId = 0;
+const TX = {
+  pt: {
+    tab: 'Varreduras', intro: 'Escolha o que variar e o que observar. Os valores do seu projeto não mudam.',
+    par: 'O que variar', addP: 'Escolher parâmetros', pickP: 'Parâmetros para varrer', out: 'O que observar', addO: 'Escolher resultados', pickO: 'Resultados para observar',
+    none: 'Nenhum parâmetro escolhido ainda.', noneO: 'Nenhum resultado escolhido ainda.', find: 'Buscar pelo nome', nofind: 'Nada encontrado com esse nome.', done: 'Concluir',
+    from: 'De', to: 'Até', pts: 'Pontos', cur: 'Curvas', lin: 'Linear', log: 'Logarítmico', now: v => 'no projeto: ' + v, rm: 'Remover', toX: 'Usar no eixo X', axis: 'eixo X', fam: 'curvas',
+    comb: 'Combinados', one: 'Um de cada vez', combH: 'O primeiro parâmetro fica no eixo X. Cada combinação dos outros vira uma curva.', oneH: 'Cada parâmetro ganha o seu gráfico. Os outros ficam no valor do projeto.',
+    comp: 'Componentes', fix: 'Fixos', redo: 'Refazer o projeto', fixH: 'O circuito já está montado: os componentes escolhidos não mudam durante a varredura.', redoH: 'Em cada ponto, os componentes escolhidos são trocados pelos calculados, como se o projeto fosse refeito.',
+    ser: 'Valores dos componentes', ideal: 'Ideais', calc: p => `Calculando… ${p}%`, proj: 'Projeto atual', table: 'Tabela de valores', copy: 'Copiar tabela', copied: 'Tabela copiada', noCopy: 'Não foi possível copiar',
+    bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
+    flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
+    many: (n, m) => `Seriam ${n} curvas por gráfico. Aparecem as ${m} primeiras: diminua o número de curvas de um dos parâmetros.`, txt: 'Resultado em texto: veja na tabela de valores.',
+    same: 'O início e o fim da faixa precisam ser diferentes.', logPos: 'A escala logarítmica precisa de início e fim maiores que zero.', int: 'Use um número inteiro', opt: 'Marque ao menos uma opção.', empty: 'Este campo não pode ficar vazio.', by: 'em função de: ', curves: 'Uma curva para cada valor de: ', all: 'Opções', yes: 'sim', no: 'não',
+  },
+  en: {
+    tab: 'Sweeps', intro: 'Choose what to vary and what to watch. The values of your design do not change.',
+    par: 'What to vary', addP: 'Choose parameters', pickP: 'Parameters to sweep', out: 'What to watch', addO: 'Choose results', pickO: 'Results to watch',
+    none: 'No parameter chosen yet.', noneO: 'No result chosen yet.', find: 'Search by name', nofind: 'Nothing found with that name.', done: 'Done',
+    from: 'From', to: 'To', pts: 'Points', cur: 'Curves', lin: 'Linear', log: 'Logarithmic', now: v => 'in the design: ' + v, rm: 'Remove', toX: 'Use on the X axis', axis: 'X axis', fam: 'curves',
+    comb: 'Combined', one: 'One at a time', combH: 'The first parameter goes on the X axis. Each combination of the others becomes a curve.', oneH: 'Each parameter gets its own chart. The others stay at the design value.',
+    comp: 'Components', fix: 'Fixed', redo: 'Redo the design', fixH: 'The circuit is already built: the chosen components do not change during the sweep.', redoH: 'At each point the chosen components are replaced by the calculated ones, as if the design were redone.',
+    ser: 'Component values', ideal: 'Ideal', calc: p => `Calculating… ${p}%`, proj: 'Current design', table: 'Table of values', copy: 'Copy table', copied: 'Table copied', noCopy: 'Could not copy',
+    bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
+    flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
+    many: (n, m) => `That would be ${n} curves per chart. The first ${m} are shown: lower the number of curves of one of the parameters.`, txt: 'Text result: see the table of values.',
+    same: 'The start and the end of the range must be different.', logPos: 'The logarithmic scale needs a start and an end greater than zero.', int: 'Use a whole number', opt: 'Keep at least one option.', empty: 'This field cannot be empty.', by: 'versus: ', curves: 'One curve for each value of: ', all: 'Options', yes: 'yes', no: 'no',
+  },
+};
+const t = () => TX[A.lang()];
+const COL = ['4472C4', 'ED7D31', '70AD47', 'E0B000', '9E6BD0', 'E0518A', '2BA7A7', '8C8C8C', 'A0662B', '5B9BD5', 'C0392B', '6B8E23'], MAXC = COL.length;
+const PRE = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T' };
+const key = B => 'sweep_' + B.id, num = v => typeof v === 'number' && isFinite(v), sig = (v, n) => +(+v).toPrecision(n);
+const virt = (B, s) => B.meta.sheets[s].virt;
+
+const UN = /^(%|dB|°C?|K|[mc]m[²³]?|m[²³]?(?:\/h|\/s)?|cfm|rpm|mW\/cm³)$/, isUn = u => UN.test(u) || !!A.NUM.siOf(u);
+// the unit the number format prints, for the raw value: '0.00," kΩ"' shows thousands, so the cell itself is in Ω
+function fmtUnit(B, nf) {
+  const c = (B.meta.fmts[nf] || '').split(';').map(x => x.match(/[0#?](,*)\s*(%?)(?:\\\s|_.)?\s*"\s*([^"]{1,12}?)\s*"\s*$/)).filter(Boolean), m = c.find(x => !x[1]) || c[0]; if (!m) return '';
+  if (m[2]) return '%' + m[3].trim(); if (!m[1]) return A.fmtLit(B, nf) || m[3].trim();
+  const si = A.NUM.siOf(m[3]); return si && si.exp === 3 * m[1].length ? si.base + (si.den || '') : '';
+}
+// ---- everything that can be varied or watched, in the order of the tabs
+function collect(B) {
+  const T = [], I = new Map(), O = new Map(), g = A.guideOf(B);
+  B.meta.sheets.forEach((sh, s) => {
+    if (sh.state !== 'visible' || sh.virt || !A.tabShown(B, s) || (g && g.s === s)) return;
+    let sec = { tab: sh.name, sec: '', it: [] }, last = ''; T.push(sec);
+    const add = (c, lab, u) => {
+      lab = A.fixTxt(B, String(lab || '')).replace(/^[►▶▸→]\s*/, '').replace(/\s+/g, ' ').replace(/\s*[:=]\s*$/, '').trim(); if (!lab) return;
+      const o = { id: c.id, lab, nf: c.nf, u: '', c, where: [sec.tab, sec.sec].filter(Boolean).join(' · ') };
+      if (c.inp) {
+        if (A.isVarSel(B, c) || !A.STO.nameAt(B.id, c.id)) return;
+        o.k = c.dv ? 'list' : A.isNumCell(B, c) ? 'num' : ''; if (!o.k) return;
+        const f = A.STO.field(B.id, c.id); o.r = f && f.r; o.u = f && f.u && f.u !== '%%' ? f.u : String(u || '').trim() || fmtUnit(B, c.nf);
+        I.set(c.id, o);
+      } else {
+        if (!c.f) return;
+        const v = B.v(c.id); if (v && typeof v === 'object' && 're' in v) return;   // complex numbers: helper cells of Laplace
+        o.k = typeof v === 'string' ? 'txt' : 'num'; if (o.k === 'txt' && (!v.trim() || v.length > 40)) return;
+        o.u = String(u || '').trim() || fmtUnit(B, c.nf); O.set(c.id, o);
+      }
+      if (A.isPct(B, c)) { o.pct = true; o.u = (fmtUnit(B, c.nf).match(/^%.+/) || ['%'])[0]; }
+      // the unit written at the end of the name leaves it: charts and tables may use another submultiple
+      const e = o.lab.match(/^(.+?)[,\s]*[([]\s*([^()[\]]{1,9})\s*[)\]]$/); if (e && isUn(e[2].trim()) && (!o.u || A.NUM.normUnit(o.u) === A.NUM.normUnit(e[2]))) { o.lab = e[1]; if (o.k === 'num') o.u = e[2].trim(); }
+      sec.it.push(o);
+    };
+    for (const b of A.analyze(B, s)) {
+      if (b.type === 'text' && b.isHdr) { sec = { tab: sh.name, sec: A.fixTxt(B, b.txt).trim(), it: [] }; T.push(sec); last = ''; continue; }
+      if (b.type === 'item' && b.seg.vals.length) {
+        const v = b.seg.vals[0], su = A.segUnit(B, b.seg);
+        add(v, v.inp && last && /^(escolha o valor real|choose the actual value)/i.test(su.lab.trim()) ? last + ' — ' + su.lab : su.lab, su.unit); last = v.inp ? '' : su.lab;
+      }
+      if (b.type !== 'table' || b.aux) continue;
+      const hd = {}, all = sg => [sg.label, ...sg.vals, ...sg.units, ...sg.notes, ...sg.texts].filter(Boolean);
+      for (const h of b.hdr) for (const c of all(h)) hd[c.c] = ((hd[c.c] || '') + ' ' + A.textOf(B, c)).trim();
+      for (const sg of b.rows) {
+        if (sg.textOnly || !A.rowShown(B, s, sg.r)) continue;
+        const rl = sg.label ? String(A.textOf(B, sg.label)).trim() : '', ru = sg.units.length ? A.textOf(B, sg.units[0]) : '';
+        for (const c of sg.vals) {
+          if (b.hideCols && b.hideCols.has(c.c)) continue;
+          const hu = ((hd[c.c] || '').match(/[([]\s*([^()[\]]{1,6}?)\s*[)\]]\s*i?$/) || rl.match(/[([]\s*([^()[\]]{1,6}?)\s*[)\]]\s*i?$/) || [])[1] || '';
+          add(c, [rl, hd[c.c]].filter(Boolean).join(', '), ru || (isUn(hu) ? hu : ''));
+        }
+      }
+    }
+  });
+  return { groups: T.filter(x => x.it.length), I, O };
+}
+
+// ---- units: every series of numbers gets one submultiple, the same in the chart, the table and the axis
+function scale(o, vals) {
+  if (o.pct) return { k: 100, u: o.u };
+  const si = A.NUM.siOf(o.u), ab = vals.filter(num).map(Math.abs).filter(v => v > 0); let m = Math.max(0, ...ab); if (!si) return { k: 1, u: o.u || '' };
+  if (!m) return { k: 1, u: A.NUM.normUnit(o.u) };
+  const lo = Math.min(...ab); if (m / lo >= 1000) m = Math.sqrt(m * lo);   // many decades: the submultiple of the middle
+  const e = Math.max(-15, Math.min(12, Math.floor(Math.log10(m * 10 ** si.exp) / 3 + 1e-9) * 3));
+  return { k: 10 ** (si.exp - e), u: PRE[e] + si.base + (si.den || '') };
+}
+const withU = (n, u) => A.NUM.show(n) + (u ? (u === '°' ? '' : ' ') + u : '');
+function valTxt(o, v) { if (typeof v === 'boolean') return v ? t().yes : t().no; if (!num(v)) return v === null || v === undefined || typeof v === 'object' ? '—' : String(v); const s = scale(o, [v]); return withU(sig(v * s.k, 4), s.u); }
+const axis = (l, u) => { const s = A.plainLab(l), m = 46 - u.length; return (s.length > m ? s.slice(0, m - 1) + '…' : s) + (u ? ` (${u})` : ''); };
+
+// ---- what the user set, by field name, so it is the same in both languages
+function load(B, D) {
+  const s = A.LS.get(key(B), {}) || {}, par = [];
+  for (const p of s.par || []) { const c = A.STO.cellOf(B.id, p.n), o = c !== null && D.I.get(c); if (o && !par.some(x => x.o === o)) par.push({ ...fresh(B, o), ...p, o }); }
+  let out = null; if (Array.isArray(s.out)) out = s.out.map(c => D.O.get(c)).filter(Boolean);
+  if (!out) out = heads(B, D);
+  return { mode: s.mode === 'one' ? 'one' : 'comb', redo: !!s.redo, ser: /^E(12|24)$/.test(s.ser) ? s.ser : '', par, out };
+}
+function heads(B, D) {
+  const g = A.guideOf(B), s = B.meta.sheets.findIndex((x, i) => !x.virt && x.state === 'visible' && A.tabShown(B, i) && !(g && g.s === i) && x.cells.some(c => c[5] === 1)); let l = [];
+  try { l = A.autoKeysWide(B, A.analyze(B, s), s).map(k => D.O.get(k.id)).filter(o => o && o.k === 'num'); } catch (e) { /* the user picks */ }
+  return l.length ? l : [...D.O.values()].filter(o => o.k === 'num').slice(0, 2);
+}
+const save = (B, C) => A.LS.set(key(B), { mode: C.mode, redo: C.redo, ser: C.ser, out: C.out.map(o => o.id), par: C.par.map(({ o, ...p }) => p) });
+const lim = r => { const m = String(r || '').match(/^(i?)([[\]]?)(-?[\d.]*),(-?[\d.]*)([[\]]?)$/); return m ? { i: !!m[1], lo: m[3] === '' ? -Infinity : +m[3], hi: m[4] === '' ? Infinity : +m[4], xl: m[2] === ']', xh: m[5] === '[' } : { lo: -Infinity, hi: Infinity }; };
+// half to twice the value of the design, inside what the field accepts
+function fresh(B, o) {
+  const p = { n: A.STO.nameAt(B.id, o.id), k: 41, m: 4, log: false };
+  if (o.k === 'list') { p.on = null; return p; }
+  const v = B.consts.get(o.id), L = lim(o.r), x = num(v) ? v : 0; let a = x > 0 ? x / 2 : x * 2, b = x > 0 ? x * 2 : x / 2;
+  if (!x) { a = L.lo > -Infinity ? L.lo : 0; b = L.hi < Infinity ? L.hi : a + (o.pct ? 0.1 : 10); }
+  a = sig(a, 3); b = sig(b, 3); if (L.i) { a = Math.floor(a); b = Math.max(a + 1, Math.ceil(b)); }
+  if (b > L.hi) b = L.hi; if (a < L.lo) a = L.lo; const w = b - a || Math.abs(b) || 1;
+  if (L.xl && a <= L.lo) a = L.lo + w / 100; if (L.xh && b >= L.hi) b = L.hi - w / 100;
+  if (a === b) { if (b + w <= L.hi) b += w; else a -= w; }
+  p.a = a; p.b = b; return p;
+}
+const opts = (B, o) => A.dvOpts(B, o.c.dv);
+function points(B, p, n) {
+  if (n === 1 && p.o.k !== 'list') return [B.consts.get(p.o.id)];   // a single curve: the value of the design
+  if (p.o.k === 'list') { const l = opts(B, p.o); return l.filter((_, i) => !p.on || p.on.includes(i)); }
+  const lg = p.log && p.a > 0 && p.b > 0, v = Array.from({ length: n }, (_, i) => i === 0 ? p.a : i === n - 1 ? p.b : +(lg ? p.a * (p.b / p.a) ** (i / (n - 1)) : p.a + (p.b - p.a) * i / (n - 1)).toPrecision(12));
+  return lim(p.o.r).i ? [...new Set(v.map(Math.round))] : v;
+}
+
+// ---- one point: entries in, results out, entries back
+const pairsOf = B => { const l = []; B.meta.sheets.forEach((sh, s) => { if (sh.state === 'visible' && !sh.virt && A.tabShown(B, s)) for (const p of A.devPairs(B, s)) l.push(p); }); return l; };
+function settle(B, put, prs, ser) {
+  const T0 = ser ? [...A.ESER[ser].map(Number).filter(m => m >= 1 && m < 10), 10] : null, good = v => num(v) && v > 0;
+  const round = (v, up) => { if (!T0) return v; const d = 10 ** Math.floor(Math.log10(v) + 1e-9), m = v / d; return +((up ? T0.find(x => x >= m * (1 - 1e-6)) || 10 : T0.reduce((a, x) => Math.abs(Math.log(x / m)) < Math.abs(Math.log(a / m)) ? x : a)) * d).toPrecision(6); };
+  const R = prs.filter(p => !p.cap), now = () => R.map(p => B.consts.get(p.inp.id));
+  const err = () => R.reduce((a, p) => a + (good(B.v(p.th.id)) ? Math.abs(Math.log(B.consts.get(p.inp.id) / B.v(p.th.id))) : 9), 0);
+  const tol = ser ? 1e-9 : 1e-7, seen = new Set(); let best = { e: err(), v: now() };
+  for (let n = 0; n < 60; n++) {
+    let ch = false;
+    for (const p of R) { const v = B.v(p.th.id); if (!good(v)) continue; const w = round(v); if (Math.abs(w / B.consts.get(p.inp.id) - 1) > tol) { put(p.inp.id, w); B.gen++; ch = true; } }
+    const e = err(); if (e < best.e || best.e >= 9) best = { e, v: now() };
+    if (!ch) { if (e < 9) best = null; break; }
+    const k = now().map(x => x.toPrecision(9)).join(); if (seen.has(k)) break; seen.add(k);
+  }
+  if (best) { R.forEach((p, i) => put(p.inp.id, best.v[i])); B.gen++; }
+  for (const p of prs) if (p.cap) { const v = B.v(p.th.id); if (good(v)) { put(p.inp.id, round(v, true)); B.gen++; } }
+}
+function evalAt(B, sets, outs, prs, ser, chk) {
+  const old = new Map(), put = (c, v) => { if (!old.has(c)) old.set(c, B.consts.get(c)); B.consts.set(c, v); };
+  try {
+    for (const [c, v] of sets) put(c, v); B.gen++;
+    if (prs) settle(B, put, prs, ser);
+    if (chk) chk();
+    return outs.map(o => { const v = B.v(o.id); return typeof v === 'number' ? (isFinite(v) ? v : null) : typeof v === 'string' || typeof v === 'boolean' ? v : null; });
+  } finally { for (const [c, v] of old) v === undefined ? B.consts.delete(c) : B.consts.set(c, v); B.gen++; }
+}
+// the jobs of a sweep: one group of charts for each parameter on the X axis
+function plan(B, C) {
+  const live = C.par.filter(p => p.o.k === 'list' ? true : p.a !== p.b && num(p.a) && num(p.b)), G = [];
+  if (!live.length || !C.out.length) return null;
+  const xs = C.mode === 'one' ? live : live.slice(0, 1);
+  for (const p of xs) {
+    let fam = [[]];
+    if (C.mode === 'comb') for (const q of live.slice(1)) { const v = points(B, q, Math.max(1, q.m)); fam = fam.flatMap(f => v.map(x => [...f, [q, x]])); }
+    G.push({ p, x: points(B, p, p.k), n: fam.length, fam: fam.slice(0, MAXC) });
+  }
+  const ids = new Set(C.par.map(p => p.o.id)), prs = C.redo ? pairsOf(B).filter(q => !ids.has(q.inp.id) && B.consts.get(q.inp.id) > 0) : null;
+  // checks that the design passes today: a point where one of them fails is reported
+  // (more power out than in is not possible either: the range left what the formulas describe)
+  const fails = o => { const v = B.v(o.id); return o.k === 'txt' ? A.stat(B, o.c, v) === 'bad' : num(v) && v > 1 + 1e-9; };
+  const chk = [...collect(B).O.values()].filter(o => (o.k === 'txt' || (o.pct && /^(efici[eê]ncia|rendimento|efficiency)/i.test(o.lab))) && !fails(o));
+  const jobs = []; for (const g of G) { g.y = g.fam.map(() => []); g.bad = g.fam.map(() => []); g.fam.forEach((f, j) => g.x.forEach((x, i) => jobs.push(() => { g.y[j][i] = evalAt(B, [[g.p.o.id, x], ...f.map(([q, v]) => [q.o.id, v])], C.out, prs, C.ser, () => { g.bad[j][i] = chk.filter(fails); }); }))); }
+  return { G, jobs, base: C.out.map(o => B.v(o.id)) };
+}
+
+// ---- from numbers to charts
+function curveName(B, f, full) {
+  return f.map(([q, v]) => { const n = full ? A.plainLab(q.o.lab) + ' = ' : ''; if (q.o.k === 'list') return n + A.fixTxt(B, v); const s = scale(q.o, [v]); return n + withU(sig(v * s.k, 4), s.u); }).join(' · ');
+}
+function charts(B, C, R) {
+  const res = [];
+  for (const g of R.G) {
+    const list = g.p.o.k === 'list', sx = list ? { k: 1, u: '' } : scale(g.p.o, g.x), xt = axis(g.p.o.lab, sx.u), x0 = B.consts.get(g.p.o.id);
+    const G = { g, xt, sx, list, ch: [] }; res.push(G);
+    C.out.forEach((o, i) => {
+      const all = g.y.flatMap(c => c.map(p => p[i])), n = all.filter(num), sy = scale(o, n), hi = Math.max(...n), lo = Math.min(...n), miss = all.filter(v => v === null).length;
+      const flat = n.length > 1 && n.length === all.length && hi - lo <= 1e-6 * Math.max(Math.abs(hi), Math.abs(lo)), text = all.some(v => typeof v === 'string' || typeof v === 'boolean');
+      const series = g.fam.map((f, j) => ({ name: f.length ? curveName(B, f) : '', color: COL[j], noline: list, marker: list ? 'circle' : 'none', pts: g.x.map((x, k) => { const v = g.y[j][k][i]; return [list ? k : sig(x * sx.k, 10), num(v) ? sig((flat ? n[0] : v) * sy.k, 10) : null, k]; }) }));
+      const b0 = R.base[i], y0 = flat && num(b0) && Math.abs(b0 - n[0]) <= 1e-6 * Math.abs(b0) ? n[0] : b0, in0 = !list && num(x0) && num(y0) && x0 >= Math.min(g.p.a, g.p.b) && x0 <= Math.max(g.p.a, g.p.b);
+      if (in0) series.push({ name: t().proj, color: A.dark() ? 'F2F5F8' : '1D232B', noline: true, marker: 'diamond', pts: [[sig(x0 * sx.k, 10), sig(y0 * sy.k, 10), 0]] });
+      const lg = lo > 0 && hi / lo > 1000;
+      G.ch.push({ o, i, sy, n: n.length, notes: [flat ? t().flat : '', miss && !text ? t().gap(miss, all.length) : '', text && !n.length ? t().txt : ''].filter(Boolean),
+        data: n.length ? { kind: 'xy', series, categorical: list, cats: list ? g.x.map(v => A.fixTxt(B, v)) : undefined, xaxis: { title: xt, log: !list && g.p.log && g.x[0] > 0 && g.x[g.x.length - 1] > 0, min: null, max: null }, yaxis: { title: sy.u, log: lg, min: null, max: null }, y2axis: null, title: '', dec: A.lang() === 'pt' ? ',' : '.' } : null });
+      const xa = n.length && G.ch[G.ch.length - 1].data.xaxis; if (xa && !list && !xa.log) { const v = g.x.map(x => x * sx.k); xa.min = sig(Math.min(...v), 10); xa.max = sig(Math.max(...v), 10); }
+    });
+  }
+  return res;
+}
+const cell = (v, k) => num(v) ? A.NUM.show(sig(v * k, 5)) : v === null || v === undefined ? '—' : typeof v === 'boolean' ? (v ? t().yes : t().no) : String(v);
+function table(B, G, step, full) {
+  const g = G.g, multi = g.fam.length > 1 || g.fam[0].length > 0, H = [G.xt], R = [];
+  for (const c of G.ch) g.fam.forEach(f => H.push(A.plainLab(c.o.lab) + (c.sy.u ? ` (${c.sy.u})` : '') + (multi ? ' · ' + curveName(B, f, full) : '')));
+  g.x.forEach((x, k) => { if (k % step && k !== g.x.length - 1) return; R.push([G.list ? A.fixTxt(B, x) : cell(x, G.sx.k), ...G.ch.flatMap(c => g.fam.map((f, j) => cell(g.y[j][k][c.i], c.sy.k)))]); });
+  return { H, R, top: multi ? G.ch.map(c => A.plainLab(c.o.lab) + (c.sy.u ? ` (${c.sy.u})` : '')) : null, sub: multi ? g.fam.map(f => curveName(B, f)) : null };
+}
+const tableHtml = T => `<div class="tblw"><table class="t swt">${T.top ? `<tr><th rowspan="2">${A.mathLab(T.H[0])}</th>${T.top.map(h => `<th class="tp" colspan="${T.sub.length}"><span>${A.mathLab(h)}</span></th>`).join('')}</tr><tr>${T.top.map(() => T.sub.map(h => `<th class="sb">${A.mathLab(h)}</th>`).join('')).join('')}</tr>` : `<tr>${T.H.map(h => `<th>${A.mathLab(h)}</th>`).join('')}</tr>`}${T.R.map(r => `<tr>${r.map(v => `<td>${A.esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+// which parameters the names of the curves stand for
+const famNote = G => G.g.fam[0].length ? t().curves + G.g.fam[0].map(([q]) => q.o.lab).join(' · ') : '';
+// "the circuit does not pass the checks at 6 of 41 points (from 2.5 V to 3.6 V): …"
+function badNote(G) {
+  const g = G.g, all = g.bad.flat(), n = all.filter(b => b.length).length; if (!n) return '';
+  const q = new Map(); for (const b of all) for (const o of b) { const l = o.lab.replace(/\s*\?$/, ''); q.set(l, (q.get(l) || 0) + 1); }
+  const l = [...q].sort((a, b) => b[1] - a[1]).map(x => x[0]), at = g.x.map((x, k) => k).filter(k => g.bad[0][k].length), a = at[0], b = at[at.length - 1];
+  const r = !G.list && g.fam.length === 1 && b - a === at.length - 1 && at.length < g.x.length ? t().rng(A.mathLab(g.p.o.lab), withU(sig(g.x[a] * G.sx.k, 4), G.sx.u), withU(sig(g.x[b] * G.sx.k, 4), G.sx.u)) : '';
+  return t().bad(n, all.length, r, l.slice(0, 3).map(x => A.mathLab(x)).join('; ') + (l.length > 3 ? t().more(l.length - 3) : ''));
+}
+const title = (c, G) => A.mathLab(c.o.lab) + `<small>${A.esc(t().by)}${A.mathLab(G.g.p.o.lab)}</small>`;
+
+// ---- the tab
+function render(B, body) {
+  runId++;
+  const D = collect(B), C = load(B, D), X = t(), e = A.esc, ic = A.icon, IC = A.IC, two = C.par.length > 1, prs = pairsOf(B).length > 0;
+  const seg = (id, l, cur) => `<div class="seg sws" data-sg="${id}">${l.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${e(n)}</button>`).join('')}</div>`;
+  const parCard = (p, i) => {
+    const o = p.o, fam = C.mode === 'comb' && i > 0, tag = C.mode === 'comb' && two ? `<span class="swtag">${e(fam ? X.fam : X.axis)}</span>` : '', cur = B.consts.get(o.id);
+    const head = `<div class="swh"><div><b>${A.mathLab(o.lab)}</b>${tag}<small>${A.mathLab(o.where)} · ${A.mathLab(X.now(o.k === 'list' ? A.fixTxt(B, String(cur)) : valTxt(o, cur)))}</small></div><button type="button" class="ic" data-rm="${i}" aria-label="${e(X.rm)}: ${e(A.plainLab(o.lab))}">${ic(IC.close)}</button></div>`;
+    let f;
+    if (o.k === 'list') f = `<div class="swo" role="group" aria-label="${e(X.all)}">${opts(B, o).map((x, k) => { const on = !p.on || p.on.includes(k); return `<button type="button" class="btn${on ? ' pri' : ''}" data-op="${i},${k}" aria-pressed="${on}">${e(A.fixTxt(B, x))}</button>`; }).join('')}</div>`;
+    else f = `<div class="swf"><label>${e(X.from)}<span><input class="inp" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-f="${i},a"><i data-u="${i}"></i></span></label><label>${e(X.to)}<span><input class="inp" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-f="${i},b"><i data-u="${i}"></i></span></label><label>${e(fam ? X.cur : X.pts)}<span><input class="inp" inputmode="numeric" autocomplete="off" enterkeyhint="done" data-f="${i},${fam ? 'm' : 'k'}"></span></label></div>${seg('log,' + i, [[false, X.lin], [true, X.log]], !!p.log)}`;
+    return `<div class="swp">${head}${f}${fam ? `<button type="button" class="btn swx" data-x="${i}">${e(X.toX)}</button>` : ''}</div>`;
+  };
+  body.innerHTML = `<div class="note loose">${e(X.intro)}</div>
+  <div class="sec"><div class="sh">${e(X.par)}</div>${C.par.map(parCard).join('') || `<div class="note">${e(X.none)}</div>`}<div class="swb"><button type="button" class="btn${C.par.length ? '' : ' pri'}" data-a="par">${e(X.addP)}</button></div></div>
+  <div class="sec"><div class="sh">${e(X.out)}</div>${C.out.map((o, i) => `<div class="it"><div class="lb">${A.mathLab(o.lab)}<small>${A.mathLab(o.where)}</small></div><div class="vv"><span class="v">${A.mathLab(valTxt(o, B.v(o.id)))}</span></div><button type="button" class="ic" data-ro="${i}" aria-label="${e(X.rm)}: ${e(A.plainLab(o.lab))}">${ic(IC.close)}</button></div>`).join('') || `<div class="note">${e(X.noneO)}</div>`}<div class="swb"><button type="button" class="btn" data-a="out">${e(X.addO)}</button></div></div>
+  ${two ? seg('mode', [['comb', X.comb], ['one', X.one]], C.mode) + `<div class="note loose swn">${e(C.mode === 'one' ? X.oneH : X.combH)}</div>` : ''}
+  ${prs ? `<div class="swl">${e(X.comp)}</div>` + seg('redo', [[false, X.fix], [true, X.redo]], C.redo) + `<div class="note loose swn">${e(C.redo ? X.redoH : X.fixH)}</div>` + (C.redo ? `<div class="swl">${e(X.ser)}</div>` + seg('ser', [['', X.ideal], ['E24', 'E24'], ['E12', 'E12']], C.ser) : '') : ''}
+  <div id="swst" class="note loose" role="status" hidden></div><div id="swres"></div>`;
+  const again = () => { save(B, C); const y = window.scrollY; render(B, body); window.scrollTo(0, y); };
+  const go = () => { save(B, C); run(B, C, body); };
+  // the two ends of a range share the submultiple that suits the larger one
+  const show = i => { const p = C.par[i], s = scale(p.o, [p.a, p.b]); body.querySelectorAll(`[data-u="${i}"]`).forEach(x => x.textContent = s.u); body.querySelectorAll(`[data-f^="${i},"]`).forEach(x => { const f = x.dataset.f.split(',')[1]; x.value = f === 'a' || f === 'b' ? A.NUM.show(sig(p[f] * s.k, 6)) : p[f]; }); };
+  const read = (p, raw) => {
+    const s = scale(p.o, [p.a, p.b]), q = A.NUM.parse(raw, { unit: p.o.pct ? '' : s.u, pct: !!p.o.pct }); if (q.empty) return { err: X.empty }; if (q.err) return q;
+    const si = A.NUM.siOf(p.o.u), k = p.o.pct ? 1 : q.abs && si ? 10 ** -si.exp : 1 / s.k, v = +(q.v * k).toPrecision(12), no = A.NUM.outside(v, p.o.r, '', p.o.pct); return no ? { err: no } : { v };
+  };
+  body.querySelectorAll('[data-f]').forEach(el => {
+    const [i, f] = el.dataset.f.split(','), p = C.par[i], end = f === 'a' || f === 'b';
+    if (end) el.numPreview = raw => { if (!String(raw).trim()) return null; const q = read(p, raw); return q.err ? { t: q.err, bad: 1 } : { t: '= ' + valTxt(p.o, q.v) }; };
+    el.onfocus = () => el.select(); el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } };
+    let was = ''; el.addEventListener('focus', () => { was = el.value; });
+    el.onblur = () => {
+      if (el.value === was) return;
+      if (end) {
+        const q = read(p, el.value), o = p[f === 'a' ? 'b' : 'a'], bad = q.err || (q.v === o ? X.same : p.log && !(q.v > 0) ? X.logPos : '');
+        if (bad) { A.NUM.notice(bad); show(i); return; } p[f] = q.v;
+      } else { const n = Math.round(+String(el.value).replace(',', '.')), [a, b] = f === 'm' ? [1, MAXC] : [2, 201]; if (!num(n) || n < a || n > b) { A.NUM.notice(X.int + ' ' + A.NUM.t.btw(a, b) + '.'); show(i); return; } p[f] = n; }
+      show(i); go();
+    };
+  });
+  C.par.forEach((p, i) => { if (p.o.k !== 'list') show(i); });
+  body.querySelectorAll('[data-sg] button').forEach(b => b.onclick = () => {
+    const [k, i] = b.parentNode.dataset.sg.split(','), v = b.dataset.v;
+    if (k === 'log') { const p = C.par[i]; if (v === 'true' && !(p.a > 0 && p.b > 0)) { A.NUM.notice(X.logPos); return; } p.log = v === 'true'; } else if (k === 'redo') C.redo = v === 'true'; else C[k] = v;
+    again();
+  });
+  body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { C.par.splice(+b.dataset.rm, 1); again(); });
+  body.querySelectorAll('[data-ro]').forEach(b => b.onclick = () => { C.out.splice(+b.dataset.ro, 1); again(); });
+  body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { C.par.unshift(...C.par.splice(+b.dataset.x, 1)); again(); });
+  body.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+    const [i, k] = b.dataset.op.split(',').map(Number), p = C.par[i], n = opts(B, p.o).length, on = new Set(p.on || Array.from({ length: n }, (_, j) => j));
+    on.has(k) ? on.delete(k) : on.add(k); if (!on.size) { A.NUM.notice(X.opt); return; } p.on = on.size === n ? null : [...on].sort((a, b) => a - b); again();
+  });
+  const pick = k => picker(B, D, k, k === 'par' ? C.par.map(p => p.o) : C.out, (o, on) => {
+    if (k === 'par') { if (on) { const p = { ...fresh(B, o), o }, w = C.par.slice(1).reduce((n, q) => n * (q.o.k === 'list' ? points(B, q).length : q.m), 1); p.m = Math.max(1, Math.min(4, Math.floor(MAXC / w))); C.par.push(p); } else C.par = C.par.filter(p => p.o !== o); } else if (on) C.out.push(o); else C.out = C.out.filter(x => x !== o);
+    save(B, C); clearTimeout(pick.h); pick.h = setTimeout(() => { if (body.isConnected && body.querySelector('#swres')) render(B, body); }, 60);
+  });
+  body.querySelectorAll('[data-a]').forEach(b => b.onclick = () => pick(b.dataset.a));
+  run(B, C, body);
+}
+const plainKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function picker(B, D, k, sel, set) {
+  const X = t(), e = A.esc, on = new Set(sel), S = k === 'par' ? D.I : D.O, val = o => o.k === 'list' ? A.fixTxt(B, String(B.consts.get(o.id))) : valTxt(o, k === 'par' ? B.consts.get(o.id) : B.v(o.id));
+  // the big calculators have thousands of results: a group writes its rows only when it opens
+  const G = D.groups.map(g => ({ t: [g.tab, g.sec].filter(Boolean).join(' · '), it: g.it.filter(o => S.has(o.id)) })).filter(g => g.it.length), few = G.reduce((n, g) => n + g.it.length, 0) <= 60;
+  G.forEach((g, i) => { g.open = few || (i < 2 && g.it.length < 40) || g.it.some(o => on.has(o)); });
+  const row = (g, o) => `<button type="button" class="mi pk" data-i="${G.indexOf(g)},${g.it.indexOf(o)}" aria-pressed="${on.has(o)}"><span>${A.mathLab(o.lab)}<small>${A.mathLab(val(o))}</small></span><span class="chk">${on.has(o) ? '✓' : ''}</span></button>`;
+  A.openSheet(`<div class="pkt"><h4>${e(k === 'par' ? X.pickP : X.pickO)}</h4><button type="button" class="btn pri" data-ok>${e(X.done)}</button></div><div class="search pks">${A.icon(A.IC.search)}<input type="search" placeholder="${e(X.find)}" aria-label="${e(X.find)}" autocomplete="off"></div><div class="pkl"></div>`, s => {
+    const box = s.querySelector('.pkl'); let q = [];
+    const draw = () => {
+      const h = G.map((g, i) => { const l = q.length ? g.it.filter(o => q.every(w => plainKey(A.plainLab(o.lab) + ' ' + g.t).includes(w))) : g.it; if (!l.length) return ''; const op = q.length > 0 || g.open, n = g.it.filter(o => on.has(o)).length; return `<button type="button" class="pkh${op ? '' : ' shut'}" data-g="${i}" aria-expanded="${op}"><span>${A.mathLab(g.t)}</span><em>${n ? '✓ ' + n + ' / ' : ''}${l.length}</em><i class="chev">${A.icon(A.IC.chev)}</i></button>${op ? l.map(o => row(g, o)).join('') : ''}`; }).join('');
+      box.innerHTML = h || `<div class="note">${e(X.nofind)}</div>`;
+    };
+    draw();
+    box.onclick = ev => {
+      const h = ev.target.closest('[data-g]'), b = ev.target.closest('.pk');
+      if (h) { if (!q.length) { const g = G[+h.dataset.g]; g.open = !g.open; draw(); } return; } if (!b) return;
+      const [i, j] = b.dataset.i.split(',').map(Number), o = G[i].it[j], v = !on.has(o); v ? on.add(o) : on.delete(o); b.setAttribute('aria-pressed', v); b.querySelector('.chk').textContent = v ? '✓' : ''; set(o, v);
+    };
+    s.querySelector('[data-ok]').onclick = () => A.closeSheet();
+    s.querySelector('.pks input').oninput = ev => { const w = plainKey(ev.target.value.trim()); q = w.length > 1 ? w.split(/\s+/) : []; draw(); };
+  });
+}
+function run(B, C, body) {
+  const id = ++runId, st = body.querySelector('#swst'), R = plan(B, C); let i = 0;
+  if (!R) { st.hidden = true; body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; return; }
+  const step = () => {
+    if (id !== runId || !body.isConnected || !st.isConnected) return;
+    const t0 = performance.now(); try { while (i < R.jobs.length && performance.now() - t0 < 40) R.jobs[i++](); } finally { B.calc(); }
+    if (i < R.jobs.length) { st.hidden = false; st.textContent = t().calc(Math.round(100 * i / R.jobs.length)); setTimeout(step, 0); return; }
+    st.hidden = true; paint(B, C, R, body);
+  };
+  step();
+}
+function paint(B, C, R, body) {
+  const X = t(), e = A.esc, res = body.querySelector('#swres'), GG = charts(B, C, R), chev = `<i class="chev">${A.icon(A.IC.chev)}</i>`, coll = A.collSet(), cl = k => coll.has(k) ? ' coll' : '';
+  const y = window.scrollY;
+  res.innerHTML = GG.map((G, a) => (G.g.n > MAXC ? `<div class="note loose">${e(X.many(G.g.n, MAXC))}</div>` : '') + (badNote(G) ? `<div class="note loose swbad">${badNote(G)}</div>` : '') + G.ch.map((c, b) => { const ck = `sw_${c.o.id}_${G.g.p.n}`; return `<div class="sec cl${cl(ck)}" data-ck="${e(ck)}"><div class="sh"><span>${title(c, G)}</span>${chev}</div>${c.data && famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${c.data ? `<div class="chart"><div class="cb" data-c="${a},${b}"></div></div>` : ''}${c.notes.map(n => `<div class="note">${e(n)}</div>`).join('')}</div>`; }).join('')
+    + `<div class="sec cl${cl('swt_' + G.g.p.n)}" data-ck="${e('swt_' + G.g.p.n)}"><div class="sh"><span>${e(X.table)}<small>${A.mathLab(G.g.p.o.lab)}</small></span>${chev}</div>${famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${tableHtml(table(B, G, 1))}<div class="swb"><button type="button" class="btn" data-cp="${a}">${A.icon(A.IC.copy)}${e(X.copy)}</button></div></div>`).join('');
+  const calc = A.calc(); calc.charts = [];
+  res.querySelectorAll('[data-c]').forEach(el => { const [a, b] = el.dataset.c.split(',').map(Number), ch = new XChart.Chart(el, null, {}); ch.setData(GG[a].ch[b].data); calc.charts.push({ el, ch, sweep: true }); });
+  res.querySelectorAll('.cl[data-ck] > .sh').forEach(h => h.onclick = () => A.toggleColl(h.parentNode));
+  res.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { const T = table(B, GG[+b.dataset.cp], 1, true), s = [T.H, ...T.R].map(r => r.join('\t')).join('\n'), no = () => A.toast(X.noCopy); try { navigator.clipboard.writeText(s).then(() => A.toast(X.copied), no); } catch (er) { no(); } });
+  window.scrollTo(0, y);
+}
+// ---- the report: the same charts and a table with up to 21 rows
+function report(B) {
+  const C = load(B, collect(B)), R = plan(B, C); if (!R) return '';
+  try { for (const j of R.jobs) j(); } finally { B.calc(); }
+  const root = document.documentElement, dk = root.classList.contains('dark'); if (dk) root.classList.remove('dark');
+  try {
+    const X = t(), e = A.esc;
+    return `<p>${e(pairsOf(B).length ? X.comp + ': ' + (C.redo ? X.redoH : X.fixH) : '')}</p>` + charts(B, C, R).map(G => (G.g.n > MAXC ? `<p>${e(X.many(G.g.n, MAXC))}</p>` : '') + (badNote(G) ? `<p>${badNote(G)}</p>` : '') + G.ch.map(c => `<figure class="rch"><figcaption>${title(c, G)}${famNote(G) ? `<small>${A.mathLab(famNote(G))}</small>` : ''}</figcaption>${c.data ? img(c.data) : ''}${c.notes.map(n => `<p>${e(n)}</p>`).join('')}</figure>`).join('') + repTable(table(B, G, Math.max(1, Math.ceil((G.g.x.length - 1) / 20))))).join('');
+  } finally { if (dk) root.classList.add('dark'); }
+}
+// a page is not scrolled sideways: a wide table goes in slices of 5 columns, each with the first one
+function repTable(T) {
+  const n = T.H.length, out = []; for (let a = 1; a < n; a += 5) { const c = [0, ...Array.from({ length: Math.min(5, n - a) }, (_, i) => a + i)]; out.push(tableHtml({ H: c.map(i => T.H[i]), R: T.R.map(r => c.map(i => r[i])) })); } return out.join('');
+}
+function img(d) {
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px'; document.body.appendChild(host);
+  try {
+    const ch = new XChart.Chart(host, null, { height: 300 }); ch.setData(d); const l = d.series.filter(s => s.name).map(s => `<span><i style="background:#${s.color}"></i>${A.esc(s.name)}</span>`).join('');
+    return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
+  } finally { host.remove(); }
+}
+return { init(a) { A = a; }, render, report, collect, load, plan, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt };
+})();

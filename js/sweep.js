@@ -10,8 +10,8 @@ const TX = {
     none: 'Nenhum parâmetro escolhido ainda.', noneO: 'Nenhum resultado escolhido ainda.', find: 'Buscar pelo nome', nofind: 'Nada encontrado com esse nome.', done: 'Concluir',
     from: 'De', to: 'Até', pts: 'Pontos', cur: 'Curvas', lin: 'Linear', log: 'Logarítmico', now: v => 'no projeto: ' + v, rm: 'Remover', toX: 'Usar no eixo X', axis: 'eixo X', fam: 'curvas',
     comb: 'Combinados', one: 'Um de cada vez', combH: 'O primeiro parâmetro fica no eixo X. Cada combinação dos outros vira uma curva.', oneH: 'Cada parâmetro ganha o seu gráfico. Os outros ficam no valor do projeto.',
-    comp: 'Componentes', fix: 'Fixos', redo: 'Refazer o projeto', fixH: 'O circuito já está montado: os componentes escolhidos não mudam durante a varredura.', redoH: 'Em cada ponto, os componentes escolhidos são trocados pelos calculados, como se o projeto fosse refeito.',
-    ser: 'Valores dos componentes', ideal: 'Ideais', calc: p => `Calculando… ${p}%`, proj: 'Projeto atual', table: 'Tabela de valores', copy: 'Copiar tabela', copied: 'Tabela copiada', noCopy: 'Não foi possível copiar',
+    comp: 'Componentes', fix: 'Fixos', redo: 'Refazer o projeto', fixH: 'O circuito já está montado: os componentes escolhidos não mudam durante a varredura.', redoH: 'Em cada ponto, os componentes escolhidos são trocados pelos calculados, como se o projeto fosse refeito. O ponto “Projeto atual” também é refeito, para comparar igual com igual.',
+    ser: 'Valores dos componentes', ideal: 'Ideais', calc: p => `Calculando… ${p}%`, proj: 'Projeto atual', projR: s => 'Projeto atual, refeito com ' + (s || 'valores ideais'), real: (s, a, b) => `No projeto atual: ${b} com os componentes que você escolheu; ${a} refeito com ${s || 'valores ideais'}.`, table: 'Tabela de valores', copy: 'Copiar tabela', copied: 'Tabela copiada', noCopy: 'Não foi possível copiar',
     bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
     flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
     many: (n, m) => `Seriam ${n} curvas por gráfico. Aparecem as ${m} primeiras: diminua o número de curvas de um dos parâmetros.`, txt: 'Resultado em texto: veja na tabela de valores.',
@@ -23,8 +23,8 @@ const TX = {
     none: 'No parameter chosen yet.', noneO: 'No result chosen yet.', find: 'Search by name', nofind: 'Nothing found with that name.', done: 'Done',
     from: 'From', to: 'To', pts: 'Points', cur: 'Curves', lin: 'Linear', log: 'Logarithmic', now: v => 'in the design: ' + v, rm: 'Remove', toX: 'Use on the X axis', axis: 'X axis', fam: 'curves',
     comb: 'Combined', one: 'One at a time', combH: 'The first parameter goes on the X axis. Each combination of the others becomes a curve.', oneH: 'Each parameter gets its own chart. The others stay at the design value.',
-    comp: 'Components', fix: 'Fixed', redo: 'Redo the design', fixH: 'The circuit is already built: the chosen components do not change during the sweep.', redoH: 'At each point the chosen components are replaced by the calculated ones, as if the design were redone.',
-    ser: 'Component values', ideal: 'Ideal', calc: p => `Calculating… ${p}%`, proj: 'Current design', table: 'Table of values', copy: 'Copy table', copied: 'Table copied', noCopy: 'Could not copy',
+    comp: 'Components', fix: 'Fixed', redo: 'Redo the design', fixH: 'The circuit is already built: the chosen components do not change during the sweep.', redoH: 'At each point the chosen components are replaced by the calculated ones, as if the design were redone. The “Current design” point is redone too, so that like is compared with like.',
+    ser: 'Component values', ideal: 'Ideal', calc: p => `Calculating… ${p}%`, proj: 'Current design', projR: s => 'Current design, redone with ' + (s || 'ideal values'), real: (s, a, b) => `In the current design: ${b} with the components you chose; ${a} redone with ${s || 'ideal values'}.`, table: 'Table of values', copy: 'Copy table', copied: 'Table copied', noCopy: 'Could not copy',
     bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
     flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
     many: (n, m) => `That would be ${n} curves per chart. The first ${m} are shown: lower the number of curves of one of the parameters.`, txt: 'Text result: see the table of values.',
@@ -183,7 +183,8 @@ function plan(B, C) {
   const fails = o => { const v = B.v(o.id); return o.k === 'txt' ? A.stat(B, o.c, v) === 'bad' : num(v) && v > 1 + 1e-9; };
   const chk = [...collect(B).O.values()].filter(o => (o.k === 'txt' || (o.pct && /^(efici[eê]ncia|rendimento|efficiency)/i.test(o.lab))) && !fails(o));
   const jobs = []; for (const g of G) { g.y = g.fam.map(() => []); g.bad = g.fam.map(() => []); g.fam.forEach((f, j) => g.x.forEach((x, i) => jobs.push(() => { g.y[j][i] = evalAt(B, [[g.p.o.id, x], ...f.map(([q, v]) => [q.o.id, v])], C.out, prs, C.ser, () => { g.bad[j][i] = chk.filter(fails); }); }))); }
-  return { G, jobs, base: C.out.map(o => B.v(o.id)) };
+  // the marker follows the same rule as the curves: with the components redone, it is the design of today redone too
+  const real = C.out.map(o => B.v(o.id)); return { G, jobs, real, base: prs ? evalAt(B, [], C.out, prs, C.ser) : real, redo: !!prs };
 }
 
 // ---- from numbers to charts
@@ -200,9 +201,13 @@ function charts(B, C, R) {
       const flat = n.length > 1 && n.length === all.length && hi - lo <= 1e-6 * Math.max(Math.abs(hi), Math.abs(lo)), text = all.some(v => typeof v === 'string' || typeof v === 'boolean');
       const series = g.fam.map((f, j) => ({ name: f.length ? curveName(B, f) : '', color: COL[j], noline: list, marker: list ? 'circle' : 'none', pts: g.x.map((x, k) => { const v = g.y[j][k][i]; return [list ? k : sig(x * sx.k, 10), num(v) ? sig((flat ? n[0] : v) * sy.k, 10) : null, k]; }) }));
       const b0 = R.base[i], y0 = flat && num(b0) && Math.abs(b0 - n[0]) <= 1e-6 * Math.abs(b0) ? n[0] : b0, in0 = !list && num(x0) && num(y0) && x0 >= Math.min(g.p.a, g.p.b) && x0 <= Math.max(g.p.a, g.p.b);
-      if (in0) series.push({ name: t().proj, color: A.dark() ? 'F2F5F8' : '1D232B', noline: true, marker: 'diamond', pts: [[sig(x0 * sx.k, 10), sig(y0 * sy.k, 10), 0]] });
+      const at0 = in0 && [sig(x0 * sx.k, 10), sig(y0 * sy.k, 10), 0];
+      // a single curve also goes through the design: between two points of the sweep it could pass beside the marker
+      if (in0 && g.fam.length === 1 && !g.fam[0].length && !g.x.includes(x0)) { const P = series[0].pts, k = P.findIndex(p => p[0] > at0[0]); if (k > 0) P.splice(k, 0, at0); }
+      const say = v => withU(sig(v * sy.k, 5), sy.u), r0 = R.real[i], dif = R.redo && num(r0) && num(b0) && say(r0) !== say(b0) ? t().real(C.ser, say(b0), say(r0)) : '';
+      if (in0) series.push({ name: R.redo ? t().projR(C.ser) : t().proj, color: A.dark() ? 'F2F5F8' : '1D232B', noline: true, marker: 'diamond', pts: [at0] });
       const lg = lo > 0 && hi / lo > 1000;
-      G.ch.push({ o, i, sy, n: n.length, notes: [flat ? t().flat : '', miss && !text ? t().gap(miss, all.length) : '', text && !n.length ? t().txt : ''].filter(Boolean),
+      G.ch.push({ o, i, sy, n: n.length, notes: [flat ? t().flat : '', dif, miss && !text ? t().gap(miss, all.length) : '', text && !n.length ? t().txt : ''].filter(Boolean),
         data: n.length ? { kind: 'xy', series, categorical: list, cats: list ? g.x.map(v => A.fixTxt(B, v)) : undefined, xaxis: { title: xt, log: !list && g.p.log && g.x[0] > 0 && g.x[g.x.length - 1] > 0, min: null, max: null }, yaxis: { title: sy.u, log: lg, min: null, max: null }, y2axis: null, title: '', dec: A.lang() === 'pt' ? ',' : '.' } : null });
       const xa = n.length && G.ch[G.ch.length - 1].data.xaxis; if (xa && !list && !xa.log) { const v = g.x.map(x => x * sx.k); xa.min = sig(Math.min(...v), 10); xa.max = sig(Math.max(...v), 10); }
     });
@@ -356,5 +361,5 @@ function img(d) {
     return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
   } finally { host.remove(); }
 }
-return { init(a) { A = a; }, render, report, collect, load, plan, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt };
+return { init(a) { A = a; }, render, report, collect, load, plan, charts, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt };
 })();

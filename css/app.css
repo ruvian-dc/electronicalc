@@ -689,4 +689,4 @@ body.haskbar #view { padding-bottom: 130px; }
 
 table.t.swt th { min-width: 84px; max-width: 170px; font-size: 12px; }
 table.t.swt th.tp span { position: sticky; left: 46vw; } table.t.swt th.tp { max-width: none; text-align: left; white-space: nowrap; } table.t.swt th.sb { white-space: nowrap; font-weight: 600; text-align: right; position: static; }
-.note.loose.swbad { color: var(--bad, #c0392b); } .note.swn { padding-top: 0; padding-bottom: 8px; border: 0; } table.t.swt th:first-child { min-width: 104px; } .rch figcaption small { display: block; font-weight: 400; }
+#swst:not([hidden]) { display: flex; align-items: center; gap: 12px; justify-content: space-between; } #swst .btn { flex: none; margin: 0; } .note.loose.swbad { color: var(--bad, #c0392b); } .note.swn { padding-top: 0; padding-bottom: 8px; border: 0; } table.t.swt th:first-child { min-width: 104px; } .rch figcaption small { display: block; font-weight: 400; }

@@ -2,7 +2,7 @@
    Os valores do projeto não mudam: cada ponto troca as entradas, lê os resultados e devolve tudo antes de seguir. */
 'use strict';
 window.SWEEP = (function () {
-let A = null, runId = 0;
+let A = null, runId = 0, dead = null;   // dead: the calculator whose sweep was still running when the page last closed
 const TX = {
   pt: {
     tab: 'Varreduras', intro: 'Escolha o que variar e o que observar. Os valores do seu projeto não mudam.',
@@ -15,6 +15,7 @@ const TX = {
     bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
     flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
     many: (n, m) => `Seriam ${n} curvas por gráfico. Aparecem as ${m} primeiras: diminua o número de curvas de um dos parâmetros.`, txt: 'Resultado em texto: veja na tabela de valores.',
+    stop: 'Parar', go: 'Calcular', stopped: 'Varredura parada. Para ficar mais rápida, diminua os pontos ou as curvas.', died: 'A última varredura desta calculadora não chegou ao fim, por isso não recomeçou sozinha. Se foi pesada demais, diminua os pontos ou as curvas antes de calcular.', tabS: n => `A tabela mostra 1 de cada ${n} pontos. “Copiar tabela” leva todos.`,
     same: 'O início e o fim da faixa precisam ser diferentes.', logPos: 'A escala logarítmica precisa de início e fim maiores que zero.', int: 'Use um número inteiro', opt: 'Marque ao menos uma opção.', empty: 'Este campo não pode ficar vazio.', by: 'em função de: ', curves: 'Uma curva para cada valor de: ', all: 'Opções', yes: 'sim', no: 'não',
   },
   en: {
@@ -28,6 +29,7 @@ const TX = {
     bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
     flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
     many: (n, m) => `That would be ${n} curves per chart. The first ${m} are shown: lower the number of curves of one of the parameters.`, txt: 'Text result: see the table of values.',
+    stop: 'Stop', go: 'Calculate', stopped: 'Sweep stopped. To make it faster, lower the number of points or curves.', died: 'The last sweep of this calculator did not finish, so it did not start again by itself. If it was too heavy, lower the number of points or curves before calculating.', tabS: n => `The table shows 1 of every ${n} points. “Copy table” takes them all.`,
     same: 'The start and the end of the range must be different.', logPos: 'The logarithmic scale needs a start and an end greater than zero.', int: 'Use a whole number', opt: 'Keep at least one option.', empty: 'This field cannot be empty.', by: 'versus: ', curves: 'One curve for each value of: ', all: 'Options', yes: 'yes', no: 'no',
   },
 };
@@ -168,14 +170,16 @@ function evalAt(B, sets, outs, prs, ser, chk) {
   } finally { for (const [c, v] of old) v === undefined ? B.consts.delete(c) : B.consts.set(c, v); B.gen++; }
 }
 // the jobs of a sweep: one group of charts for each parameter on the X axis
-function plan(B, C) {
+// f < 1 thins the points (the report has a time limit)
+function plan(B, C, f = 1) {
   const live = C.par.filter(p => p.o.k === 'list' ? true : p.a !== p.b && num(p.a) && num(p.b)), G = [];
   if (!live.length || !C.out.length) return null;
   const xs = C.mode === 'one' ? live : live.slice(0, 1);
   for (const p of xs) {
-    let fam = [[]];
-    if (C.mode === 'comb') for (const q of live.slice(1)) { const v = points(B, q, Math.max(1, q.m)); fam = fam.flatMap(f => v.map(x => [...f, [q, x]])); }
-    G.push({ p, x: points(B, p, p.k), n: fam.length, fam: fam.slice(0, MAXC) });
+    // only the combinations that are drawn are built: with 8 parameters of 12 values there would be millions of them
+    const V = C.mode === 'comb' ? live.slice(1).map(q => [q, points(B, q, Math.max(1, q.m))]) : [], n = V.reduce((a, [, v]) => a * v.length, 1);
+    const fam = Array.from({ length: Math.min(n, MAXC) }, (_, i) => { const c = []; for (let k = V.length - 1; k >= 0; k--) { const [q, v] = V[k]; c.unshift([q, v[i % v.length]]); i = Math.floor(i / v.length); } return c; });
+    G.push({ p, x: points(B, p, f < 1 ? Math.max(Math.min(p.k, 11), Math.round(p.k * f)) : p.k), n, fam });
   }
   const ids = new Set(C.par.map(p => p.o.id)), prs = C.redo ? pairsOf(B).filter(q => !ids.has(q.inp.id) && B.consts.get(q.inp.id) > 0) : null;
   // checks that the design passes today: a point where one of them fails is reported
@@ -195,7 +199,7 @@ function charts(B, C, R) {
   const res = [];
   for (const g of R.G) {
     const list = g.p.o.k === 'list', sx = list ? { k: 1, u: '' } : scale(g.p.o, g.x), xt = axis(g.p.o.lab, sx.u), x0 = B.consts.get(g.p.o.id);
-    const G = { g, xt, sx, list, ch: [] }; res.push(G);
+    const G = { g, xt, sx, list, ch: [], share: R.G.length }; res.push(G);
     C.out.forEach((o, i) => {
       const all = g.y.flatMap(c => c.map(p => p[i])), n = all.filter(num), sy = scale(o, n), hi = Math.max(...n), lo = Math.min(...n), miss = all.filter(v => v === null).length;
       const flat = n.length > 1 && n.length === all.length && hi - lo <= 1e-6 * Math.max(Math.abs(hi), Math.abs(lo)), text = all.some(v => typeof v === 'string' || typeof v === 'boolean');
@@ -235,7 +239,7 @@ function badNote(G) {
 const title = (c, G) => A.mathLab(c.o.lab) + `<small>${A.esc(t().by)}${A.mathLab(G.g.p.o.lab)}</small>`;
 
 // ---- the tab
-function render(B, body) {
+function render(B, body, user) {
   runId++;
   const D = collect(B), C = load(B, D), X = t(), e = A.esc, ic = A.icon, IC = A.IC, two = C.par.length > 1, prs = pairsOf(B).length > 0;
   const seg = (id, l, cur) => `<div class="seg sws" data-sg="${id}">${l.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${e(n)}</button>`).join('')}</div>`;
@@ -253,7 +257,7 @@ function render(B, body) {
   ${two ? seg('mode', [['comb', X.comb], ['one', X.one]], C.mode) + `<div class="note loose swn">${e(C.mode === 'one' ? X.oneH : X.combH)}</div>` : ''}
   ${prs ? `<div class="swl">${e(X.comp)}</div>` + seg('redo', [[false, X.fix], [true, X.redo]], C.redo) + `<div class="note loose swn">${e(C.redo ? X.redoH : X.fixH)}</div>` + (C.redo ? `<div class="swl">${e(X.ser)}</div>` + seg('ser', [['', X.ideal], ['E24', 'E24'], ['E12', 'E12']], C.ser) : '') : ''}
   <div id="swst" class="note loose" role="status" hidden></div><div id="swres"></div>`;
-  const again = () => { save(B, C); const y = window.scrollY; render(B, body); window.scrollTo(0, y); };
+  const again = () => { save(B, C); const y = window.scrollY; render(B, body, true); window.scrollTo(0, y); };
   const go = () => { save(B, C); run(B, C, body); };
   // the two ends of a range share the submultiple that suits the larger one
   const show = i => { const p = C.par[i], s = scale(p.o, [p.a, p.b]); body.querySelectorAll(`[data-u="${i}"]`).forEach(x => x.textContent = s.u); body.querySelectorAll(`[data-f^="${i},"]`).forEach(x => { const f = x.dataset.f.split(',')[1]; x.value = f === 'a' || f === 'b' ? A.NUM.show(sig(p[f] * s.k, 6)) : p[f]; }); };
@@ -290,10 +294,11 @@ function render(B, body) {
   });
   const pick = k => picker(B, D, k, k === 'par' ? C.par.map(p => p.o) : C.out, (o, on) => {
     if (k === 'par') { if (on) { const p = { ...fresh(B, o), o }, w = C.par.slice(1).reduce((n, q) => n * (q.o.k === 'list' ? points(B, q).length : q.m), 1); p.m = Math.max(1, Math.min(4, Math.floor(MAXC / w))); C.par.push(p); } else C.par = C.par.filter(p => p.o !== o); } else if (on) C.out.push(o); else C.out = C.out.filter(x => x !== o);
-    save(B, C); clearTimeout(pick.h); pick.h = setTimeout(() => { if (body.isConnected && body.querySelector('#swres')) render(B, body); }, 60);
+    save(B, C); clearTimeout(pick.h); pick.h = setTimeout(() => { if (body.isConnected && body.querySelector('#swres')) render(B, body, true); }, 60);
   });
   body.querySelectorAll('[data-a]').forEach(b => b.onclick = () => pick(b.dataset.a));
-  run(B, C, body);
+  // a sweep that brought the page down would do it again at every start: it waits for the button
+  if (!user && dead === B.id && plan(B, C)) hold(B, C, body, X.died); else run(B, C, body);
 }
 const plainKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function picker(B, D, k, sel, set) {
@@ -318,36 +323,56 @@ function picker(B, D, k, sel, set) {
     s.querySelector('.pks input').oninput = ev => { const w = plainKey(ev.target.value.trim()); q = w.length > 1 ? w.split(/\s+/) : []; draw(); };
   });
 }
+const RUN = 'sweep_run', ended = B => { if (A.LS.get(RUN, null) === B.id) A.LS.set(RUN, null); };
+function say(body, txt, btn, fn) { const st = body.querySelector('#swst'); st.hidden = false; st.innerHTML = `<span></span><button type="button" class="btn">${A.esc(btn)}</button>`; st.firstChild.textContent = txt; st.lastChild.onclick = fn; return st; }
+function hold(B, C, body, txt) { runId++; body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; say(body, txt, t().go, () => run(B, C, body)); }
 function run(B, C, body) {
   const id = ++runId, st = body.querySelector('#swst'), R = plan(B, C); let i = 0;
-  if (!R) { st.hidden = true; body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; return; }
+  if (!R) { st.hidden = true; body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; ended(B); return; }
+  if (dead === B.id) dead = null; A.LS.set(RUN, B.id); let bar = false;
   const step = () => {
-    if (id !== runId || !body.isConnected || !st.isConnected) return;
+    if (id !== runId) return;
+    if (!body.isConnected || !st.isConnected) { ended(B); return; }
     const t0 = performance.now(); try { while (i < R.jobs.length && performance.now() - t0 < 40) R.jobs[i++](); } finally { B.calc(); }
-    if (i < R.jobs.length) { st.hidden = false; st.textContent = t().calc(Math.round(100 * i / R.jobs.length)); setTimeout(step, 0); return; }
-    st.hidden = true; paint(B, C, R, body);
+    if (i < R.jobs.length) { const p = t().calc(Math.floor(100 * i / R.jobs.length)); if (bar) st.firstChild.textContent = p; else { bar = true; say(body, p, t().stop, () => hold(B, C, body, t().stopped)); } setTimeout(step, 0); return; }
+    st.hidden = true; st.innerHTML = ''; paint(B, C, R, body); setTimeout(() => { if (id === runId) ended(B); }, 400);
   };
   step();
+}
+// rows left out of the table on the screen, so that it stays below some 4000 cells (all the tables together)
+const every = G => Math.max(1, Math.ceil(G.g.x.length / Math.max(11, Math.floor(4000 / G.share / (1 + G.ch.length * G.g.fam.length)))));
+// a chart takes memory only while it is near the screen: dozens of them at once bring a phone down
+function lazy(el, data) {
+  let ch = null, near = false;
+  const w = { draw() { if (!near) return; if (ch) ch.draw(); else { ch = new XChart.Chart(el, null, {}); ch.setData(data); el.style.minHeight = ''; } }, free() { if (ch) ch.cv.width = ch.cv.height = 0; } };
+  el.style.minHeight = '250px';
+  new IntersectionObserver(es => { const n = es[es.length - 1].isIntersecting; if (n === near) return; near = n; if (n) w.draw(); else w.free(); }, { rootMargin: '900px 0px' }).observe(el);
+  return w;
 }
 function paint(B, C, R, body) {
   const X = t(), e = A.esc, res = body.querySelector('#swres'), GG = charts(B, C, R), chev = `<i class="chev">${A.icon(A.IC.chev)}</i>`, coll = A.collSet(), cl = k => coll.has(k) ? ' coll' : '';
   const y = window.scrollY;
-  res.innerHTML = GG.map((G, a) => (G.g.n > MAXC ? `<div class="note loose">${e(X.many(G.g.n, MAXC))}</div>` : '') + (badNote(G) ? `<div class="note loose swbad">${badNote(G)}</div>` : '') + G.ch.map((c, b) => { const ck = `sw_${c.o.id}_${G.g.p.n}`; return `<div class="sec cl${cl(ck)}" data-ck="${e(ck)}"><div class="sh"><span>${title(c, G)}</span>${chev}</div>${c.data && famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${c.data ? `<div class="chart"><div class="cb" data-c="${a},${b}"></div></div>` : ''}${c.notes.map(n => `<div class="note">${e(n)}</div>`).join('')}</div>`; }).join('')
-    + `<div class="sec cl${cl('swt_' + G.g.p.n)}" data-ck="${e('swt_' + G.g.p.n)}"><div class="sh"><span>${e(X.table)}<small>${A.mathLab(G.g.p.o.lab)}</small></span>${chev}</div>${famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${tableHtml(table(B, G, 1))}<div class="swb"><button type="button" class="btn" data-cp="${a}">${A.icon(A.IC.copy)}${e(X.copy)}</button></div></div>`).join('');
+  res.innerHTML = GG.map((G, a) => (G.g.n > MAXC ? `<div class="note loose">${e(X.many(A.NUM.show(G.g.n), MAXC))}</div>` : '') + (badNote(G) ? `<div class="note loose swbad">${badNote(G)}</div>` : '') + G.ch.map((c, b) => { const ck = `sw_${c.o.id}_${G.g.p.n}`; return `<div class="sec cl${cl(ck)}" data-ck="${e(ck)}"><div class="sh"><span>${title(c, G)}</span>${chev}</div>${c.data && famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${c.data ? `<div class="chart"><div class="cb" data-c="${a},${b}"></div></div>` : ''}${c.notes.map(n => `<div class="note">${e(n)}</div>`).join('')}</div>`; }).join('')
+    + `<div class="sec cl${cl('swt_' + G.g.p.n)}" data-ck="${e('swt_' + G.g.p.n)}"><div class="sh"><span>${e(X.table)}<small>${A.mathLab(G.g.p.o.lab)}</small></span>${chev}</div>${famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${every(G) > 1 ? `<div class="note">${e(X.tabS(every(G)))}</div>` : ''}${tableHtml(table(B, G, every(G)))}<div class="swb"><button type="button" class="btn" data-cp="${a}">${A.icon(A.IC.copy)}${e(X.copy)}</button></div></div>`).join('');
   const calc = A.calc(); calc.charts = [];
-  res.querySelectorAll('[data-c]').forEach(el => { const [a, b] = el.dataset.c.split(',').map(Number), ch = new XChart.Chart(el, null, {}); ch.setData(GG[a].ch[b].data); calc.charts.push({ el, ch, sweep: true }); });
+  res.querySelectorAll('[data-c]').forEach(el => { const [a, b] = el.dataset.c.split(',').map(Number); calc.charts.push({ el, ch: lazy(el, GG[a].ch[b].data), sweep: true }); });
   res.querySelectorAll('.cl[data-ck] > .sh').forEach(h => h.onclick = () => A.toggleColl(h.parentNode));
   res.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { const T = table(B, GG[+b.dataset.cp], 1, true), s = [T.H, ...T.R].map(r => r.join('\t')).join('\n'), no = () => A.toast(X.noCopy); try { navigator.clipboard.writeText(s).then(() => A.toast(X.copied), no); } catch (er) { no(); } });
   window.scrollTo(0, y);
 }
 // ---- the report: the same charts and a table with up to 21 rows
 function report(B) {
-  const C = load(B, collect(B)), R = plan(B, C); if (!R) return '';
-  try { for (const j of R.jobs) j(); } finally { B.calc(); }
+  const C = load(B, collect(B)); let R = plan(B, C); if (!R) return '';
+  try {
+    // about 4 s at most: a heavy sweep goes to the report with fewer points
+    const t0 = performance.now(), n = Math.min(4, R.jobs.length); for (let i = 0; i < n; i++) R.jobs[i]();
+    const f = 4000 / ((performance.now() - t0) / n * R.jobs.length || 1); if (f < 1) R = plan(B, C, f);
+    for (const j of R.jobs) j();
+  } finally { B.calc(); }
   const root = document.documentElement, dk = root.classList.contains('dark'); if (dk) root.classList.remove('dark');
   try {
     const X = t(), e = A.esc;
-    return `<p>${e(pairsOf(B).length ? X.comp + ': ' + (C.redo ? X.redoH : X.fixH) : '')}</p>` + charts(B, C, R).map(G => (G.g.n > MAXC ? `<p>${e(X.many(G.g.n, MAXC))}</p>` : '') + (badNote(G) ? `<p>${badNote(G)}</p>` : '') + G.ch.map(c => `<figure class="rch"><figcaption>${title(c, G)}${famNote(G) ? `<small>${A.mathLab(famNote(G))}</small>` : ''}</figcaption>${c.data ? img(c.data) : ''}${c.notes.map(n => `<p>${e(n)}</p>`).join('')}</figure>`).join('') + repTable(table(B, G, Math.max(1, Math.ceil((G.g.x.length - 1) / 20))))).join('');
+    return `<p>${e(pairsOf(B).length ? X.comp + ': ' + (C.redo ? X.redoH : X.fixH) : '')}</p>` + charts(B, C, R).map(G => (G.g.n > MAXC ? `<p>${e(X.many(A.NUM.show(G.g.n), MAXC))}</p>` : '') + (badNote(G) ? `<p>${badNote(G)}</p>` : '') + G.ch.map(c => `<figure class="rch"><figcaption>${title(c, G)}${famNote(G) ? `<small>${A.mathLab(famNote(G))}</small>` : ''}</figcaption>${c.data ? img(c.data) : ''}${c.notes.map(n => `<p>${e(n)}</p>`).join('')}</figure>`).join('') + repTable(table(B, G, Math.max(1, Math.ceil((G.g.x.length - 1) / 20))))).join('');
   } finally { if (dk) root.classList.add('dark'); }
 }
 // a page is not scrolled sideways: a wide table goes in slices of 5 columns, each with the first one
@@ -361,5 +386,5 @@ function img(d) {
     return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
   } finally { host.remove(); }
 }
-return { init(a) { A = a; }, render, report, collect, load, plan, charts, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt };
+return { init(a) { A = a; dead = A.LS.get(RUN, null); }, render, report, collect, load, plan, charts, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt };
 })();

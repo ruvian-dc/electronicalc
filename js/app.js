@@ -2336,7 +2336,7 @@ const plainLab = s => String(s || '').replace(/_\{([^}]*)\}/g, ' $1').replace(/[
 function inputHtml(B, c, cls, lab) {
   const k = cellRef(B, c, 'in'), ref = calc.refs[k]; ref.lab = plainLab(lab || cellLabel(B, c));
   const al = ` aria-label="${esc(ref.lab || T('inputs'))}"`;
-  if (c.dv) return `<select class="${cls || 'inp'}" data-k="${k}"${al}></select>`;
+  if (c.dv) return PARTS.wrapSel(B, c.id, `<select class="${cls || 'inp'}" data-k="${k}"${al}></select>`);
   return `<input class="${cls || 'inp'}" data-k="${k}"${al} inputmode="${isNumCell(B, c) ? 'decimal' : 'text'}" enterkeyhint="done" autocomplete="off">`;
 }
 function isNumCell(B, c) { const v = B.consts.get(c.id); return typeof v === 'number' || v === null || v === undefined; }
@@ -2413,7 +2413,7 @@ function renderItem(B, sg) {
   } else { const k = cellRef(B, v, 'out'); vh = `<span class="v" data-k="${k}" data-cid="${v.id}"></span>`; lastCalcOut = v.f ? v : null; lastCalcCap = isCapUnit(unit); lastCalcLab = lab; }
   const uh = pfxh ? `<span class="u up">${pfxh}</span>` : unit || !(cls.includes('wide') || cls.includes('solo')) ? `<span class="u" data-unit="${esc(unit)}">${escSup(unit)}</span>` : '';
   const nh = notes ? `<small>${mathLab(notes)}</small>` : '';
-  return `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
+  return (v.inp ? PARTS.pickHtml(B, v.id) : '') + `<div class="${cls}">${sg.label || nh ? `<div class="lb">${mathLab(lab)}${v.inp ? PARTS.iconHtml(B, v.id) : ''}${sg.sym ? ` <span class="sym">${mathLab(textOf(B, sg.sym))}</span>` : ''}${devh}${comment(B, sg.label) || comment(B, v)}${nh}</div>` : ''}<div class="vv">${vh}${uh}</div></div>`;
 }
 
 // calculators with a type choice (BJT or MOSFET): only the chosen type's tabs, fields, table columns and chart series show.
@@ -2491,7 +2491,7 @@ function renderTable(B, t) {
         const sty = st.bg && st.bg !== 'FFFFFF' ? ` style="background:#${st.bg};color:${isDark(st.bg) ? '#fff' : '#1d232b'}"` : '';
         h += `<th${sty}>${cellTxt(textOf(B, c))}</th>`; continue;
       }
-      if (c.inp) { const ih = inputHtml(B, c, 'ti', [rowLab, colHdr[col]].map(x => String(x || '').trim()).filter(Boolean).join(', ')), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
+      if (c.inp) { const ih = inputHtml(B, c, 'ti', [rowLab, colHdr[col]].map(x => String(x || '').trim()).filter(Boolean).join(', ')) + PARTS.iconHtml(B, c.id, true), pb = pfxButton(B, c, lowRow ? 'Ω' : '', rowLab); h += `<td class="in${isNumCell(B, c) && !c.dv ? '' : ' tx'}${pb ? ' hp' : ''}">${pb ? `<div class="pw">${ih}${pb}</div>` : ih}</td>`; continue; }
       if (c === sg.label) { const nt = rowNote(sg); h += `<td class="txt">${cellTxt(textOf(B, c))}${nt ? `<span class="cmt" role="button" tabindex="0" aria-label="${esc(T('expl'))}" data-t="${esc(nt)}">i</span>` : comment(B, c)}</td>`; continue; }
       if (c.k === 'txt' || (!c.f && typeof B.consts.get(c.id) === 'string')) { h += `<td class="txt">${cellTxt(textOf(B, c))}${comment(B, c)}</td>`; continue; }
       const k = cellRef(B, c, 'out');
@@ -2595,6 +2595,7 @@ function renderGrid(B, s) {
 }
 
 function bindInputs(root) {
+  PARTS.bind(root);
   root.querySelectorAll('.pfx').forEach(b => b.onclick = () => {
     const ref = calc.refs[+b.dataset.pk], B = calc.B, o = ref.pfx.opts;
     STO.setPfx(B, ref.c.id, o[(o.indexOf(pfxCur(B, ref)) + 1) % o.length]);
@@ -2797,6 +2798,7 @@ function refreshDev(B) {
 }
 // writes the live values into every registered element under root (the open tab, or a report being built)
 function fillRefs(B, root) {
+  PARTS.fill(B, root);
   root.querySelectorAll('tr[data-lr]').forEach(tr => { tr.hidden = !rowShown(B, calc.s, +tr.dataset.lr); });
   root.querySelectorAll('[data-k]').forEach(el => {
     const ref = calc.refs[+el.dataset.k]; if (!ref) return;
@@ -3039,6 +3041,7 @@ function reportSheet(B, s) {
     fillRefs(B, div);
     div.querySelectorAll('select[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value; el.replaceWith(b); });
     div.querySelectorAll('input[data-k]').forEach(el => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value; el.replaceWith(b); });
+    div.querySelectorAll('.catsel').forEach(el => el.replaceWith(...el.childNodes));
     div.querySelectorAll('.pfx').forEach(el => { const u = document.createElement('span'); u.className = 'u'; u.textContent = el.textContent; el.replaceWith(u); });   // the submultiple chip prints as a plain unit
     div.querySelectorAll('.seg.vs').forEach(e => { const b = document.createElement('b'); b.className = 'iv'; b.textContent = e.dataset.cur; e.replaceWith(b); });
     div.querySelectorAll('tr[data-lr][hidden], .why[hidden], .it[hidden]').forEach(e => e.remove());
@@ -3258,6 +3261,7 @@ if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
 SWEEP.init({ stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
   dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
+PARTS.init({ XL, NUM, LS, icon, esc, mathLab, plainLab, openSheet, afterSheet, toast, refresh, dvOpts, varOf, guideOf, guideUsed, put: guidePut, autoOpt: v => T('autoOpt')(v), get lang() { return lang; }, get calc() { return calc; } });
 lastDepth = depth();
 navLabels();
 route();

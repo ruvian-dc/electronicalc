@@ -132,10 +132,10 @@ const isNum = el => el && el.tagName === 'INPUT' && el.inputMode === 'decimal';
 const touch = () => window.NUM_BAR || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function build() {
   bar = document.createElement('div'); bar.id = 'kbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar');
-  bar.innerHTML = `<div class="kv" aria-live="polite"></div><div class="kk">${KEYS.map(k => `<button type="button" tabindex="-1" data-k="${k}">${k}</button>`).join('')}</div>`;
+  bar.innerHTML = `<div class="kv" aria-live="polite"></div><div class="kk">${KEYS.map(k => `<button type="button" tabindex="-1" data-k="${k}">${k}</button>`).join('')}</div><button type="button" class="kcat" tabindex="-1" hidden></button>`;
   document.body.appendChild(bar);
   for (const ev of ['pointerdown', 'mousedown', 'touchstart']) bar.addEventListener(ev, e => { if (ev !== 'touchstart') e.preventDefault(); }, { passive: ev === 'touchstart' });   // keeps the field focused
-  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b && cur) press(cur, b.dataset.k); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !cur) return; if (b.classList.contains('kcat')) { const c = window.PARTS && PARTS.forInput(cur); if (c) c.open(); return; } press(cur, b.dataset.k); });
 }
 function press(el, k) {
   const n = el.value.length; let a = el.selectionStart, b = el.selectionEnd;
@@ -166,7 +166,8 @@ document.addEventListener('focusin', e => {
   if (!isNum(e.target) || !touch()) return;
   if (!bar) build();
   cur = e.target; const t = X[lang]; bar.setAttribute('aria-label', t.bar);
-  bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-label', b.dataset.k === '−' ? t.minus : t.keys[b.dataset.k]));
+  bar.querySelectorAll('.kk button').forEach(b => b.setAttribute('aria-label', b.dataset.k === '−' ? t.minus : t.keys[b.dataset.k]));
+  { const c = window.PARTS && PARTS.forInput(cur), b = bar.querySelector('.kcat'); b.hidden = !c; b.textContent = c ? c.label : ''; }
   bar.hidden = false; document.body.classList.add('haskbar');
   setTimeout(() => { place(); preview(); }, 0); setTimeout(place, 350);
 });

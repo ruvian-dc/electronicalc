@@ -1516,11 +1516,18 @@ function autoKeys(B, blocks, sIdx) {
   const pick = []; for (const c of autoCands(B, blocks, sIdx).sort((a, b) => b.sc - a.sc || a.i - b.i)) { if (pick.length >= 4) break; if (!pick.some(p => p.ll === c.ll)) pick.push(c); }
   return pick.sort((a, b) => a.i - b.i).map(x => x.k);
 }
+// headline results chosen by hand: [sheet, row, label pt, label en, row of the same result as a number, for the sweeps]
+const HEAD = { batt: [[3, 23, 'Com liga e desliga', 'With on and off', 22], [2, 23, 'Sempre ligada', 'Always on', 21], [3, 25, 'Número de ciclos', 'Number of cycles'], [0, 23, 'Veredito geral', 'Overall verdict']] };
+function headKey(B, s, r, l, alt) {
+  const c = B.meta.sheets[s].cells.find(x => x[0] === r && x[1] === 2); if (!c) return null;
+  return { id: XL.cid(s, r, 2), r, c: 2, nf: c[3], st: c[2], l, u: '', n: alt ? XL.cid(s, alt, 2) : 0 };
+}
 // on an input-heavy tab, look for the calculator's headline results across every tab (summary tabs first)
 function autoKeysWide(B, blocks, sIdx) {
   const nIn = blocks.filter(b => b.type === 'item' && b.seg.vals.some(v => v.inp)).length;
   if (nIn < 3) return autoKeys(B, blocks, sIdx);
   if (B._wide) return B._wide;
+  if (HEAD[B.id]) return B._wide = HEAD[B.id].map(([s, r, pt, en, alt]) => headKey(B, s, r, B.lang === 'pt' ? pt : en, alt)).filter(Boolean);
   let all = [];
   B.meta.sheets.forEach((sh, s) => {
     if (sh.state !== 'visible' || !tabShown(B, s) || (guideOf(B) || {}).s === s) return;

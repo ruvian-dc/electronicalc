@@ -119,7 +119,7 @@ function load(B, D) {
 }
 function heads(B, D) {
   const g = A.guideOf(B), s = B.meta.sheets.findIndex((x, i) => !x.virt && x.state === 'visible' && A.tabShown(B, i) && !(g && g.s === i) && x.cells.some(c => c[5] === 1)); let l = [];
-  try { l = A.autoKeysWide(B, A.analyze(B, s), s).map(k => D.O.get(k.id)).filter(o => o && o.k === 'num'); } catch (e) { /* the user picks */ }
+  try { l = A.autoKeysWide(B, A.analyze(B, s), s).map(k => D.O.get(k.n || k.id)).filter(o => o && o.k === 'num'); } catch (e) { /* the user picks */ }
   return l.length ? l : [...D.O.values()].filter(o => o.k === 'num').slice(0, 2);
 }
 const save = (B, C) => A.LS.set(key(B), { mode: C.mode, redo: C.redo, ser: C.ser, out: C.out.map(o => o.id), par: C.par.map(({ o, ...p }) => p) });

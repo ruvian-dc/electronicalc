@@ -323,6 +323,8 @@ class Chart {
     // always the nearest point, however far the finger is; the other curves join when they have one at (nearly) the same x
     const main = near.reduce((a, b) => b.d < a.d - 1e-6 ? b : a);
     for (const h of near) if (Math.abs(h.px - main.px) <= 6) hits.push(h);
+    // dozens of curves: the reading takes the ones closest to the finger, in the order they appear
+    let more = 0; if (hits.length > 14) { more = hits.length - 8; hits.sort((a, b) => Math.abs(a.py - py) - Math.abs(b.py - py)); hits.length = 8; hits.sort((a, b) => a.py - b.py); }
     const key = hits.map(h => h.px.toFixed(1) + ',' + h.py.toFixed(1)).join(';');
     if (this.cross && this.cross.key === key) return;
     const xlab = this.data.kind === 'bar' || this.data.categorical ? (this.data.cats[main.k] ?? '') : eng(main.p[0], 5);
@@ -330,7 +332,7 @@ class Chart {
     this.cross = { x: main.px, hits, key, xlab: lab.length > 22 ? lab.slice(0, 21) + '…' : lab };
     this.draw();
     const ttl = this.data.xaxis && this.data.xaxis.title ? this.data.xaxis.title : '';
-    this.tip.innerHTML = `<b>${ttl ? escapeHtml(ttl) + ': ' : ''}${escapeHtml(lab)}</b>` + hits.map(h => `<div><i style="background:#${h.s.color}"></i>${escapeHtml(h.s.name || '')}: <b>${this.loc(eng(h.p[1], 5))}</b></div>`).join('');
+    this.tip.innerHTML = `<b>${ttl ? escapeHtml(ttl) + ': ' : ''}${escapeHtml(lab)}</b>` + hits.map(h => `<div><i style="background:#${h.s.color}"></i>${escapeHtml(h.s.name || '')}: <b>${this.loc(eng(h.p[1], 5))}</b></div>`).join('') + (more ? `<div>+ ${more}</div>` : '');
     this.tip.style.display = 'block';
     this.place();
   }

@@ -14,7 +14,7 @@ const TX = {
     ser: 'Valores dos componentes', ideal: 'Ideais', calc: p => `Calculando… ${p}%`, proj: 'Projeto atual', projR: s => 'Projeto atual, refeito com ' + (s || 'valores ideais'), real: (s, a, b) => `No projeto atual: ${b} com os componentes que você escolheu; ${a} refeito com ${s || 'valores ideais'}.`, table: 'Tabela de valores', copy: 'Copiar tabela', copied: 'Tabela copiada', noCopy: 'Não foi possível copiar',
     bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
     flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
-    many: (n, m) => `Seriam ${n} curvas por gráfico. Aparecem as ${m} primeiras: diminua o número de curvas de um dos parâmetros.`, txt: 'Resultado em texto: veja na tabela de valores.',
+    many: (n, m, l, cut) => `Seriam ${n} curvas por gráfico, e o limite é ${m}. Para caber, cada parâmetro usa menos valores, sempre do início ao fim da faixa: ${l}.` + (cut ? ` Mesmo assim sobram combinações: aparecem ${m}, distribuídas entre todas.` : ''), same0: l => `Este resultado não muda com: ${l}. As curvas que coincidem aparecem uma vez só.`, same1: (n, m) => `Das ${n} curvas, só ${m} são diferentes: as que coincidem aparecem uma vez, com o nome da primeira.`, weak: l => `Quase não muda com: ${l}. As curvas ficam praticamente juntas; toque no gráfico para ler cada uma.`, tone: (a, b) => `Cada cor é um valor de: ${a}. O tom muda com: ${b}.`, noTab: 'São curvas demais para a tabela caber no relatório: use “Copiar tabela” na aba Varreduras.', txt: 'Resultado em texto: veja na tabela de valores.',
     stop: 'Parar', go: 'Calcular', stopped: 'Varredura parada. Para ficar mais rápida, diminua os pontos ou as curvas.', died: 'A última varredura desta calculadora não chegou ao fim, por isso não recomeçou sozinha. Se foi pesada demais, diminua os pontos ou as curvas antes de calcular.', tabS: n => `A tabela mostra 1 de cada ${n} pontos. “Copiar tabela” leva todos.`,
     same: 'O início e o fim da faixa precisam ser diferentes.', logPos: 'A escala logarítmica precisa de início e fim maiores que zero.', int: 'Use um número inteiro', opt: 'Marque ao menos uma opção.', empty: 'Este campo não pode ficar vazio.', by: 'em função de: ', curves: 'Uma curva para cada valor de: ', all: 'Opções', yes: 'sim', no: 'não',
   },
@@ -28,13 +28,15 @@ const TX = {
     ser: 'Component values', ideal: 'Ideal', calc: p => `Calculating… ${p}%`, proj: 'Current design', projR: s => 'Current design, redone with ' + (s || 'ideal values'), real: (s, a, b) => `In the current design: ${b} with the components you chose; ${a} redone with ${s || 'ideal values'}.`, table: 'Table of values', copy: 'Copy table', copied: 'Table copied', noCopy: 'Could not copy',
     bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
     flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
-    many: (n, m) => `That would be ${n} curves per chart. The first ${m} are shown: lower the number of curves of one of the parameters.`, txt: 'Text result: see the table of values.',
+    many: (n, m, l, cut) => `That would be ${n} curves per chart, and the limit is ${m}. To fit, each parameter uses fewer values, always from the start to the end of its range: ${l}.` + (cut ? ` There are still too many combinations: ${m} are shown, spread among all of them.` : ''), same0: l => `This result does not change with: ${l}. Curves that coincide are shown only once.`, same1: (n, m) => `Of the ${n} curves, only ${m} are different: the ones that coincide are shown once, with the name of the first.`, weak: l => `It hardly changes with: ${l}. The curves are practically together; touch the chart to read each one.`, tone: (a, b) => `Each color is a value of: ${a}. The shade changes with: ${b}.`, noTab: 'There are too many curves for the table to fit in the report: use “Copy table” in the Sweeps tab.', txt: 'Text result: see the table of values.',
     stop: 'Stop', go: 'Calculate', stopped: 'Sweep stopped. To make it faster, lower the number of points or curves.', died: 'The last sweep of this calculator did not finish, so it did not start again by itself. If it was too heavy, lower the number of points or curves before calculating.', tabS: n => `The table shows 1 of every ${n} points. “Copy table” takes them all.`,
     same: 'The start and the end of the range must be different.', logPos: 'The logarithmic scale needs a start and an end greater than zero.', int: 'Use a whole number', opt: 'Keep at least one option.', empty: 'This field cannot be empty.', by: 'versus: ', curves: 'One curve for each value of: ', all: 'Options', yes: 'yes', no: 'no',
   },
 };
 const t = () => TX[A.lang()];
-const COL = ['4472C4', 'ED7D31', '70AD47', 'E0B000', '9E6BD0', 'E0518A', '2BA7A7', '8C8C8C', 'A0662B', '5B9BD5', 'C0392B', '6B8E23'], MAXC = COL.length;
+const COL = ['4472C4', 'ED7D31', '70AD47', 'E0B000', '9E6BD0', 'E0518A', '2BA7A7', '8C8C8C', 'A0662B', '5B9BD5', 'C0392B', '6B8E23'], MAXV = COL.length, MAXC = 64;   // values of one parameter; curves of one chart
+// n colours: the curves of one family share the hue and change the shade
+const shade = (c, r, n) => { const f = n > 1 ? r / (n - 1) * 0.95 - 0.4 : 0; return [0, 2, 4].map(i => { const v = parseInt(c.substr(i, 2), 16); return Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f).toString(16).padStart(2, '0'); }).join(''); };
 const PRE = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T' };
 const key = B => 'sweep_' + B.id, num = v => typeof v === 'number' && isFinite(v), sig = (v, n) => +(+v).toPrecision(n);
 const virt = (B, s) => B.meta.sheets[s].virt;
@@ -177,9 +179,19 @@ function plan(B, C, f = 1) {
   const xs = C.mode === 'one' ? live : live.slice(0, 1);
   for (const p of xs) {
     // only the combinations that are drawn are built: with 8 parameters of 12 values there would be millions of them
-    const V = C.mode === 'comb' ? live.slice(1).map(q => [q, points(B, q, Math.max(1, q.m))]) : [], n = V.reduce((a, [, v]) => a * v.length, 1);
-    const fam = Array.from({ length: Math.min(n, MAXC) }, (_, i) => { const c = []; for (let k = V.length - 1; k >= 0; k--) { const [q, v] = V[k]; c.unshift([q, v[i % v.length]]); i = Math.floor(i / v.length); } return c; });
-    G.push({ p, x: points(B, p, f < 1 ? Math.max(Math.min(p.k, 11), Math.round(p.k * f)) : p.k), n, fam });
+    const V = C.mode === 'comb' ? live.slice(1).map(q => [q, points(B, q, Math.max(1, q.m))]) : [], prod = () => V.reduce((a, [, v]) => a * v.length, 1), n = prod();
+    // too many: the parameter with more values loses one at a time, and each one still goes from end to end of its range
+    while (prod() > MAXC) {
+      let k = 0; V.forEach(([, v], i) => { if (v.length >= V[k][1].length) k = i; }); const [q, v] = V[k], m = v.length - 1; if (m < 2) break;
+      const w = q.o.k === 'list' ? [] : points(B, q, m); V[k][1] = w.length === m ? w : Array.from({ length: m }, (_, i) => v[Math.round(i * m / (m - 1))]);
+    }
+    // more than 6 parameters with two values each: the first 6 are combined and the others follow a balanced pattern
+    const cut = prod() > MAXC, two = V.map((_, k) => k).filter(k => V[k][1].length > 1), odd = x => { let r = 0; for (; x; x >>= 1) r ^= x & 1; return r; }, extra = [63, 7, 56, 25, 42, 52, 11, 22, 45, 38, 19];
+    const idx = Array.from({ length: Math.min(prod(), MAXC) }, (_, i) => {
+      if (cut) return V.map((_, k) => { const z = two.indexOf(k); return z < 0 ? 0 : z < 6 ? i >> (5 - z) & 1 : odd(i & extra[(z - 6) % extra.length]); });
+      const c = []; for (let k = V.length - 1; k >= 0; k--) { const m = V[k][1].length; c.unshift(i % m); i = Math.floor(i / m); } return c;
+    }), fam = idx.map(c => c.map((j, k) => [V[k][0], V[k][1][j]]));
+    G.push({ p, x: points(B, p, f < 1 ? Math.max(Math.min(p.k, 11), Math.round(p.k * f)) : p.k), n, fam, idx, cut, len: V.map(v => v[1].length) });
   }
   const ids = new Set(C.par.map(p => p.o.id)), prs = C.redo ? pairsOf(B).filter(q => !ids.has(q.inp.id) && B.consts.get(q.inp.id) > 0) : null;
   // checks that the design passes today: a point where one of them fails is reported
@@ -203,15 +215,25 @@ function charts(B, C, R) {
     C.out.forEach((o, i) => {
       const all = g.y.flatMap(c => c.map(p => p[i])), n = all.filter(num), sy = scale(o, n), hi = Math.max(...n), lo = Math.min(...n), miss = all.filter(v => v === null).length;
       const flat = n.length > 1 && n.length === all.length && hi - lo <= 1e-6 * Math.max(Math.abs(hi), Math.abs(lo)), text = all.some(v => typeof v === 'string' || typeof v === 'boolean');
-      const series = g.fam.map((f, j) => ({ name: f.length ? curveName(B, f) : '', color: COL[j], noline: list, marker: list ? 'circle' : 'none', pts: g.x.map((x, k) => { const v = g.y[j][k][i]; return [list ? k : sig(x * sx.k, 10), num(v) ? sig((flat ? n[0] : v) * sy.k, 10) : null, k]; }) }));
+      // parameters that do not change this result: their curves would lie one on top of the other
+      const near = (a, b) => g.x.every((_, k) => { const p = g.y[a][k][i], q = g.y[b][k][i]; return p === q || (num(p) && num(q) && Math.abs(p - q) <= 1e-7 * Math.max(Math.abs(p), Math.abs(q))); });
+      const drop = g.cut ? [] : g.len.map((_, k) => k).filter(k => { if (g.len[k] < 2) return false; const first = new Map(); return g.idx.every((c, j) => { const s = c.filter((_, q) => q !== k).join(); if (!first.has(s)) { first.set(s, j); return true; } return near(first.get(s), j); }); });
+      let cur = g.fam.map((f, j) => j).filter(j => drop.every(k => !g.idx[j][k])); const all0 = cur.length; cur = cur.reduce((a, j) => { if (!a.some(q => near(q, j))) a.push(j); return a; }, []);
+      const part = f => f.filter((_, k) => !drop.includes(k));
+      // how far each parameter alone moves the curves: the strongest one takes the colours
+      const lg = lo > 0 && hi / lo > 1000, sc = v => lg ? Math.log(v) : v, span = sc(hi) - sc(lo);
+      const force = g.len.map((m, k) => { if (m < 2 || g.cut || drop.includes(k)) return 0; const first = new Map(); let d = 0; for (const j of cur) { const s = g.idx[j].filter((_, q) => q !== k).join(); if (!first.has(s)) { first.set(s, j); continue; } const a = g.y[first.get(s)], b = g.y[j]; for (let x = 0; x < g.x.length; x++) if (num(a[x][i]) && num(b[x][i])) d = Math.max(d, Math.abs(sc(a[x][i]) - sc(b[x][i]))); } return d; });
+      const weak = flat || !(span > 0) ? [] : force.map((d, k) => k).filter(k => force[k] > 0 && force[k] < 0.02 * span);
+      const lead = cur.length > MAXV ? (g.cut ? g.len.findIndex(m => m > 1) : force.indexOf(Math.max(...force))) : -1, tones = {}, seen = {}; if (lead >= 0) for (const j of cur) tones[g.idx[j][lead]] = (tones[g.idx[j][lead]] || 0) + 1;
+      const color = (j, a) => { if (lead < 0) return COL[a]; const h = g.idx[j][lead]; seen[h] = (seen[h] || 0) + 1; return shade(COL[h], seen[h] - 1, tones[h]); };
+      const series = cur.map((j, a) => ({ name: part(g.fam[j]).length ? curveName(B, part(g.fam[j])) : '', color: color(j, a), noline: list, marker: list ? 'circle' : 'none', pts: g.x.map((x, k) => { const v = g.y[j][k][i]; return [list ? k : sig(x * sx.k, 10), num(v) ? sig((flat ? n[0] : v) * sy.k, 10) : null, k]; }) }));
       const b0 = R.base[i], y0 = flat && num(b0) && Math.abs(b0 - n[0]) <= 1e-6 * Math.abs(b0) ? n[0] : b0, in0 = !list && num(x0) && num(y0) && x0 >= Math.min(g.p.a, g.p.b) && x0 <= Math.max(g.p.a, g.p.b);
       const at0 = in0 && [sig(x0 * sx.k, 10), sig(y0 * sy.k, 10), 0];
       // a single curve also goes through the design: between two points of the sweep it could pass beside the marker
-      if (in0 && g.fam.length === 1 && !g.fam[0].length && !g.x.includes(x0)) { const P = series[0].pts, k = P.findIndex(p => p[0] > at0[0]); if (k > 0) P.splice(k, 0, at0); }
+      if (in0 && series.length === 1 && !series[0].name && !g.x.includes(x0)) { const P = series[0].pts, k = P.findIndex(p => p[0] > at0[0]); if (k > 0) P.splice(k, 0, at0); }
       const say = v => withU(sig(v * sy.k, 5), sy.u), r0 = R.real[i], dif = R.redo && num(r0) && num(b0) && say(r0) !== say(b0) ? t().real(C.ser, say(b0), say(r0)) : '';
       if (in0) series.push({ name: R.redo ? t().projR(C.ser) : t().proj, color: A.dark() ? 'F2F5F8' : '1D232B', noline: true, marker: 'diamond', pts: [at0] });
-      const lg = lo > 0 && hi / lo > 1000;
-      G.ch.push({ o, i, sy, n: n.length, notes: [flat ? t().flat : '', dif, miss && !text ? t().gap(miss, all.length) : '', text && !n.length ? t().txt : ''].filter(Boolean),
+      G.ch.push({ o, i, sy, n: n.length, drop, tone: lead < 0 ? null : lead, notes: [flat ? t().flat : drop.length ? t().same0(drop.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', !flat && cur.length < all0 ? t().same1(all0, cur.length) : '', weak.length ? t().weak(weak.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', dif, miss && !text ? t().gap(miss, all.length) : '', text && !n.length ? t().txt : ''].filter(Boolean),
         data: n.length ? { kind: 'xy', series, categorical: list, cats: list ? g.x.map(v => A.fixTxt(B, v)) : undefined, xaxis: { title: xt, log: !list && g.p.log && g.x[0] > 0 && g.x[g.x.length - 1] > 0, min: null, max: null }, yaxis: { title: sy.u, log: lg, min: null, max: null }, y2axis: null, title: '', dec: A.lang() === 'pt' ? ',' : '.' } : null });
       const xa = n.length && G.ch[G.ch.length - 1].data.xaxis; if (xa && !list && !xa.log) { const v = g.x.map(x => x * sx.k); xa.min = sig(Math.min(...v), 10); xa.max = sig(Math.max(...v), 10); }
     });
@@ -227,7 +249,12 @@ function table(B, G, step, full) {
 }
 const tableHtml = T => `<div class="tblw"><table class="t swt">${T.top ? `<tr><th rowspan="2">${A.mathLab(T.H[0])}</th>${T.top.map(h => `<th class="tp" colspan="${T.sub.length}"><span>${A.mathLab(h)}</span></th>`).join('')}</tr><tr>${T.top.map(() => T.sub.map(h => `<th class="sb">${A.mathLab(h)}</th>`).join('')).join('')}</tr>` : `<tr>${T.H.map(h => `<th>${A.mathLab(h)}</th>`).join('')}</tr>`}${T.R.map(r => `<tr>${r.map(v => `<td>${A.esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 // which parameters the names of the curves stand for
-const famNote = G => G.g.fam[0].length ? t().curves + G.g.fam[0].map(([q]) => q.o.lab).join(' · ') : '';
+const famNote = (G, c) => {
+  const l = G.g.fam[0].map(([q], k) => [q.o.lab, k]).filter(([, k]) => !c || !c.drop.includes(k)); if (!l.length) return '';
+  const o = c && c.tone !== null ? l.filter(([, k]) => k !== c.tone && G.g.len[k] > 1) : [];
+  return t().curves + l.map(x => x[0]).join(' · ') + (o.length ? '. ' + t().tone(G.g.fam[0][c.tone][0].o.lab, o.map(x => x[0]).join(' · ')) : '');
+};
+const manyNote = G => G.g.n > MAXC ? t().many(A.NUM.show(G.g.n), MAXC, G.g.fam[0].map(([q], k) => `${q.o.lab}: ${G.g.len[k]}`).join('; '), G.g.cut) : '';
 // "the circuit does not pass the checks at 6 of 41 points (from 2.5 V to 3.6 V): …"
 function badNote(G) {
   const g = G.g, all = g.bad.flat(), n = all.filter(b => b.length).length; if (!n) return '';
@@ -275,7 +302,7 @@ function render(B, body, user) {
       if (end) {
         const q = read(p, el.value), o = p[f === 'a' ? 'b' : 'a'], bad = q.err || (q.v === o ? X.same : p.log && !(q.v > 0) ? X.logPos : '');
         if (bad) { A.NUM.notice(bad); show(i); return; } p[f] = q.v;
-      } else { const n = Math.round(+String(el.value).replace(',', '.')), [a, b] = f === 'm' ? [1, MAXC] : [2, 201]; if (!num(n) || n < a || n > b) { A.NUM.notice(X.int + ' ' + A.NUM.t.btw(a, b) + '.'); show(i); return; } p[f] = n; }
+      } else { const n = Math.round(+String(el.value).replace(',', '.')), [a, b] = f === 'm' ? [1, MAXV] : [2, 201]; if (!num(n) || n < a || n > b) { A.NUM.notice(X.int + ' ' + A.NUM.t.btw(a, b) + '.'); show(i); return; } p[f] = n; }
       show(i); go();
     };
   });
@@ -293,7 +320,7 @@ function render(B, body, user) {
     on.has(k) ? on.delete(k) : on.add(k); if (!on.size) { A.NUM.notice(X.opt); return; } p.on = on.size === n ? null : [...on].sort((a, b) => a - b); again();
   });
   const pick = k => picker(B, D, k, k === 'par' ? C.par.map(p => p.o) : C.out, (o, on) => {
-    if (k === 'par') { if (on) { const p = { ...fresh(B, o), o }, w = C.par.slice(1).reduce((n, q) => n * (q.o.k === 'list' ? points(B, q).length : q.m), 1); p.m = Math.max(1, Math.min(4, Math.floor(MAXC / w))); C.par.push(p); } else C.par = C.par.filter(p => p.o !== o); } else if (on) C.out.push(o); else C.out = C.out.filter(x => x !== o);
+    if (k === 'par') { if (on) { const p = { ...fresh(B, o), o }, w = C.par.slice(1).reduce((n, q) => n * (q.o.k === 'list' ? points(B, q).length : q.m), 1); p.m = Math.max(2, Math.min(4, Math.floor(MAXC / 2 / w))); C.par.push(p); } else C.par = C.par.filter(p => p.o !== o); } else if (on) C.out.push(o); else C.out = C.out.filter(x => x !== o);
     save(B, C); clearTimeout(pick.h); pick.h = setTimeout(() => { if (body.isConnected && body.querySelector('#swres')) render(B, body, true); }, 60);
   });
   body.querySelectorAll('[data-a]').forEach(b => b.onclick = () => pick(b.dataset.a));
@@ -340,7 +367,7 @@ function run(B, C, body) {
   step();
 }
 // rows left out of the table on the screen, so that it stays below some 4000 cells (all the tables together)
-const every = G => Math.max(1, Math.ceil(G.g.x.length / Math.max(11, Math.floor(4000 / G.share / (1 + G.ch.length * G.g.fam.length)))));
+const every = G => Math.max(1, Math.ceil(G.g.x.length / Math.max(G.ch.length * G.g.fam.length > 400 ? 5 : 11, Math.floor(4000 / G.share / (1 + G.ch.length * G.g.fam.length)))));
 // a chart takes memory only while it is near the screen: dozens of them at once bring a phone down
 function lazy(el, data) {
   let ch = null, near = false;
@@ -352,7 +379,7 @@ function lazy(el, data) {
 function paint(B, C, R, body) {
   const X = t(), e = A.esc, res = body.querySelector('#swres'), GG = charts(B, C, R), chev = `<i class="chev">${A.icon(A.IC.chev)}</i>`, coll = A.collSet(), cl = k => coll.has(k) ? ' coll' : '';
   const y = window.scrollY;
-  res.innerHTML = GG.map((G, a) => (G.g.n > MAXC ? `<div class="note loose">${e(X.many(A.NUM.show(G.g.n), MAXC))}</div>` : '') + (badNote(G) ? `<div class="note loose swbad">${badNote(G)}</div>` : '') + G.ch.map((c, b) => { const ck = `sw_${c.o.id}_${G.g.p.n}`; return `<div class="sec cl${cl(ck)}" data-ck="${e(ck)}"><div class="sh"><span>${title(c, G)}</span>${chev}</div>${c.data && famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${c.data ? `<div class="chart"><div class="cb" data-c="${a},${b}"></div></div>` : ''}${c.notes.map(n => `<div class="note">${e(n)}</div>`).join('')}</div>`; }).join('')
+  res.innerHTML = GG.map((G, a) => (manyNote(G) ? `<div class="note loose">${A.mathLab(manyNote(G))}</div>` : '') + (badNote(G) ? `<div class="note loose swbad">${badNote(G)}</div>` : '') + G.ch.map((c, b) => { const ck = `sw_${c.o.id}_${G.g.p.n}`; return `<div class="sec cl${cl(ck)}" data-ck="${e(ck)}"><div class="sh"><span>${title(c, G)}</span>${chev}</div>${c.data && famNote(G, c) ? `<div class="note swn">${A.mathLab(famNote(G, c))}</div>` : ''}${c.data ? `<div class="chart"><div class="cb" data-c="${a},${b}"></div></div>` : ''}${c.notes.map(n => `<div class="note">${e(n)}</div>`).join('')}</div>`; }).join('')
     + `<div class="sec cl${cl('swt_' + G.g.p.n)}" data-ck="${e('swt_' + G.g.p.n)}"><div class="sh"><span>${e(X.table)}<small>${A.mathLab(G.g.p.o.lab)}</small></span>${chev}</div>${famNote(G) ? `<div class="note swn">${A.mathLab(famNote(G))}</div>` : ''}${every(G) > 1 ? `<div class="note">${e(X.tabS(every(G)))}</div>` : ''}${tableHtml(table(B, G, every(G)))}<div class="swb"><button type="button" class="btn" data-cp="${a}">${A.icon(A.IC.copy)}${e(X.copy)}</button></div></div>`).join('');
   const calc = A.calc(); calc.charts = [];
   res.querySelectorAll('[data-c]').forEach(el => { const [a, b] = el.dataset.c.split(',').map(Number); calc.charts.push({ el, ch: lazy(el, GG[a].ch[b].data), sweep: true }); });
@@ -372,7 +399,7 @@ function report(B) {
   const root = document.documentElement, dk = root.classList.contains('dark'); if (dk) root.classList.remove('dark');
   try {
     const X = t(), e = A.esc;
-    return `<p>${e(pairsOf(B).length ? X.comp + ': ' + (C.redo ? X.redoH : X.fixH) : '')}</p>` + charts(B, C, R).map(G => (G.g.n > MAXC ? `<p>${e(X.many(A.NUM.show(G.g.n), MAXC))}</p>` : '') + (badNote(G) ? `<p>${badNote(G)}</p>` : '') + G.ch.map(c => `<figure class="rch"><figcaption>${title(c, G)}${famNote(G) ? `<small>${A.mathLab(famNote(G))}</small>` : ''}</figcaption>${c.data ? img(c.data) : ''}${c.notes.map(n => `<p>${e(n)}</p>`).join('')}</figure>`).join('') + repTable(table(B, G, Math.max(1, Math.ceil((G.g.x.length - 1) / 20))))).join('');
+    return `<p>${e(pairsOf(B).length ? X.comp + ': ' + (C.redo ? X.redoH : X.fixH) : '')}</p>` + charts(B, C, R).map(G => (manyNote(G) ? `<p>${A.mathLab(manyNote(G))}</p>` : '') + (badNote(G) ? `<p>${badNote(G)}</p>` : '') + G.ch.map(c => `<figure class="rch"><figcaption>${title(c, G)}${famNote(G, c) ? `<small>${A.mathLab(famNote(G, c))}</small>` : ''}</figcaption>${c.data ? img(c.data) : ''}${c.notes.map(n => `<p>${e(n)}</p>`).join('')}</figure>`).join('') + (G.g.fam.length > 16 ? `<p>${e(X.noTab)}</p>` : repTable(table(B, G, Math.max(1, Math.ceil((G.g.x.length - 1) / 20)))))).join('');
   } finally { if (dk) root.classList.add('dark'); }
 }
 // a page is not scrolled sideways: a wide table goes in slices of 5 columns, each with the first one

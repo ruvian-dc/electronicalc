@@ -3007,6 +3007,14 @@ function printHtml(html, name) {
   fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); };
   fr.srcdoc = html; document.body.appendChild(fr);
 }
+// only the sweeps, with the same look as the full report
+function printSweep(B, tab, body) {
+  const it = itemOf(B.id), name = (LS.get('rname_' + B.id, '') || '').trim() || it[lang], now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en');
+  printHtml(`<!DOCTYPE html><html lang="${lang === 'pt' ? 'pt-BR' : 'en'}"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${REP_CSS}</style></head><body>
+<div class="top"><div class="brand">ElectroniCalc · ${esc(tab)}</div><h1>${esc(name)}</h1>${name !== it[lang] ? `<p class="sub">${esc(it[lang])}</p>` : ''}
+<div class="meta">${[[T('repCalc'), it[lang]], [T('repDate'), now], [T('repApp'), 'ElectroniCalc ' + APPVER]].map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div></div>
+${body}</body></html>`, name + ' - ' + tab);
+}
 // a chart drawn on the light theme, as a picture
 function chartImg(B, spec) {
   const host = document.createElement('div');
@@ -3146,6 +3154,7 @@ b.iv{background:#FFF6D9;border:1px solid #E8C55A;border-radius:3px;padding:0 5px
 .badge{display:inline-block;border-radius:9px;padding:0 7px;font-size:9pt;font-weight:600}
 .ok{background:#E2F3E6;color:#1e6b34}.warn{background:#FFF0C2;color:#5c4a00}.bad{background:#FBD9D9;color:#7a1c1c}
 .dev.badge{margin-left:5px;font-size:8pt}
+.swc2{margin:5px 7px 12px;padding:6px 10px;border-left:3px solid #2F5597;background:#f1f4f8;text-align:left;font-size:9pt;break-inside:avoid}.swc2>b{color:#1F3864}.swc2 ul{list-style:none;margin:2px 0 0;padding:0}.swc2 li{margin:2px 0}ul.set{margin:4px 0 8px;padding-left:18px;font-size:9pt}
 table.t{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4px 0 8px}
 table.t th,table.t td{border:1px solid #dfe3ea;padding:2px 5px;text-align:right}table.t th{background:#f1f4f8}
 table.t td.txt,table.t th:first-child{text-align:left}table.t td.in{background:#FFF6D9}
@@ -3275,7 +3284,7 @@ const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3'
 if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
 MODEL.init({ LS, engVal, circOp, cell: (B, r, c) => B.v(XL.cid(2, r, c)), num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
-SWEEP.init({ stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
+SWEEP.init({ printSweep, nameOf: B => itemOf(B.id)[lang], stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
   dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
 PARTS.init({ XL, NUM, LS, icon, esc, mathLab, plainLab, openSheet, afterSheet, toast, refresh, dvOpts, varOf, guideOf, guideUsed, put: guidePut, autoOpt: v => T('autoOpt')(v), get lang() { return lang; }, get calc() { return calc; } });
 lastDepth = depth();

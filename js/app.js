@@ -333,7 +333,7 @@ function restoreScroll(y) {
 function go(h) { scrollMem[location.hash] = window.scrollY; history.pushState({ d: depth() + 1 }, '', h); route(); }
 function replaceRoute(h, dir) { scrollMem[location.hash] = window.scrollY; swipeDir = dir || 0; history.replaceState({ d: depth() }, '', h); route(); }
 function appBack() {
-  if (closeZoom()) return true;
+  if (closeZoom() || SWEEP.cancel()) return true;
   if (openSheet.open) { closeSheet(); return true; }
   if (depth() > 0) { history.back(); return true; }
   const h = location.hash.replace(/^#\/?/, '');

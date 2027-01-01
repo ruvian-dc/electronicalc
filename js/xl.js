@@ -1,7 +1,8 @@
 /* xl.js — motor de cálculo compatível com Excel para as planilhas convertidas.
    Valores: number | string | boolean | null (vazio) | XErr | Cx (complexo) | Array 2D | Ref */
 'use strict';
-(function (G) {
+// kept by name: the sweeps send its text to the other cores (js/sweep.js)
+const XLCORE = function (G) {
 
 class XErr { constructor(c) { this.c = c; } toString() { return this.c; } }
 const ERRS = {};
@@ -990,4 +991,5 @@ class Book {
 }
 
 G.XL = { F, Book, Ref, Cx, XErr, ERRS, cid, isErr, fmtValue, fmtNumber, fmtCx, toNum, scal, D, getFmt };
-})(typeof window !== 'undefined' ? window : globalThis);
+};
+XLCORE(typeof window !== 'undefined' ? window : globalThis);

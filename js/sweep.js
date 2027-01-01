@@ -19,11 +19,14 @@ const TX = {
     both: (a, xa, b, xb) => `não segue uma direção só: o menor valor é ${a}, em ${xa}, e o maior é ${b}, em ${xb}`, mix: (a, b, per) => `depende dos outros parâmetros: em algumas curvas diminui até ${a} e em outras aumenta até ${b} ${per}`, same9: 'não muda este resultado', bend: (ini, a, b, per) => `. A mudança é mais forte no ${ini ? 'início' : 'fim'} da faixa: ${a} ${per}, contra ${b} no ${ini ? 'fim' : 'início'}`, best: (x, a, y, b) => `o maior valor é com “${x}” (${a}) e o menor com “${y}” (${b})`, bestM: ', em média', seg: (v, a, b) => a === b ? `“${v}” em ${a}` : `“${v}” de ${a} a ${b}`, cnt: (v, n, m) => `“${v}” em ${n} de ${m} pontos`,
     bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
     flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
-    many: (n, m, l, cut) => `Seriam ${n} curvas por gráfico, e o limite é ${m}. Para caber, cada parâmetro usa menos valores, sempre do início ao fim da faixa: ${l}.` + (cut ? ` Mesmo assim sobram combinações: aparecem ${m}, distribuídas entre todas.` : ''), same0: l => `Este resultado não muda com: ${l}. As curvas que coincidem aparecem uma vez só.`, same1: (n, m) => `Das ${n} curvas, só ${m} são diferentes: as que coincidem aparecem uma vez, com o nome da primeira.`, weak: l => `Quase não muda com: ${l}. As curvas ficam praticamente juntas; toque no gráfico para ler cada uma.`, tone: (a, b) => `Cada cor é um valor de: ${a}. O tom muda com: ${b}.`, noTab: 'São curvas demais para a tabela caber no relatório: use “Exportar dados” → Excel na aba Varreduras.',
-    lim: 'Limite da varredura', lv: ['Normal', 'Ampliado', 'Máximo'], limH: (k, m, c, n) => `Até ${k} pontos no eixo X, ${m} valores por parâmetro e ${c} curvas por gráfico.` + (n ? ' Usa mais memória e pode demorar. Aumente os pontos ou as curvas nos campos acima. Se o aparelho não aguentar, a última varredura que deu certo volta sozinha.' : ''),
+    many: (n, m, l, cut) => `Seriam ${n} curvas por gráfico, e o limite é ${m}. Para caber, cada parâmetro usa menos valores, sempre do início ao fim da faixa: ${l}.` + (cut ? ` Mesmo assim sobram combinações: aparecem ${m}, distribuídas entre todas.` : ''), same0: l => `Este resultado não muda com: ${l}. As curvas que coincidem aparecem uma vez só.`, same1: (n, m) => `Das ${n} curvas, só ${m} são diferentes: as que coincidem aparecem uma vez, com o nome da primeira.`, weak: l => `Quase não muda com: ${l}. As curvas ficam praticamente juntas; toque no gráfico para ler cada uma.`, noTab: 'São curvas demais para a tabela caber no relatório: use “Exportar dados” → Excel na aba Varreduras.',
+    fast: 'Processamento aprimorado', off: 'Desligado', on: 'Ligado', fastH: n => `Calcula em ${n} núcleos do aparelho ao mesmo tempo: fica mais rápido nas varreduras grandes, mas gasta mais bateria e memória.`,
+    slow: 'Está demorando. Ligue o processamento aprimorado para usar mais núcleos do aparelho.', slowE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o processamento aprimorado: ele usa mais núcleos do aparelho e calcula mais rápido.`, turnOn: 'Ligar agora', noFast: 'Este aparelho não aceitou o processamento aprimorado. O cálculo seguiu do modo normal.', cores: n => `${n} núcleos`,
+    mem: 'Memória para a varredura', memU: (a, b) => `Esta varredura usa cerca de ${a} MB de ${b} MB.`, memT: (a, b) => ` Para caber, o eixo X passa de ${a} para ${b} pontos.`, memN: 'Os valores são uma estimativa.',
+    lim: 'Limite da varredura', lv: ['Normal', 'Ampliado', 'Máximo', 'Ajuste fino'], limH: (k, m, c, n) => `Até ${k} pontos no eixo X, ${m} valores por parâmetro e ${c} curvas por gráfico.` + (n ? ' Usa mais memória e pode demorar. Aumente os pontos ou as curvas nos campos acima. Se o aparelho não aguentar, a última varredura que deu certo volta sozinha.' : ''),
     ld: 'Calculando a varredura', ldP: (a, b) => `${a} de ${b} cálculos`, ldT: s => s < 60 ? `faltam cerca de ${s} s` : `faltam cerca de ${Math.round(s / 60)} min`, ldD: 'Montando os gráficos…',
     back: n => `A varredura maior não coube na memória. Voltei para a anterior, que tinha dado certo (${n} cálculos).`, backD: n => `A última varredura não chegou ao fim: o app foi fechado ou ficou sem memória. Voltei para a anterior, que tinha dado certo (${n} cálculos).`, noMem: 'Esta varredura não coube na memória. Diminua os pontos ou as curvas.', retry: 'Tentar de novo', prev: 'Voltar à anterior',
-    stop: 'Parar', go: 'Calcular', stopped: 'Varredura parada. Para ficar mais rápida, diminua os pontos ou as curvas.', died: 'A última varredura desta calculadora não chegou ao fim, por isso não recomeçou sozinha. Se foi pesada demais, diminua os pontos ou as curvas antes de calcular.',
+    wait: 'Escolha tudo o que quiser. O cálculo só começa quando você rolar até aqui.', stop: 'Parar', go: 'Calcular', stopped: 'Varredura parada. Para ficar mais rápida, diminua os pontos ou as curvas.', died: 'A última varredura desta calculadora não chegou ao fim, por isso não recomeçou sozinha. Se foi pesada demais, diminua os pontos ou as curvas antes de calcular.',
     same: 'O início e o fim da faixa precisam ser diferentes.', logPos: 'A escala logarítmica precisa de início e fim maiores que zero.', int: 'Use um número inteiro', opt: 'Marque ao menos uma opção.', empty: 'Este campo não pode ficar vazio.', by: 'em função de: ', curves: 'Uma curva para cada valor de: ', all: 'Opções', yes: 'sim', no: 'não',
   },
   en: {
@@ -41,25 +44,47 @@ const TX = {
     both: (a, xa, b, xb) => `it does not follow a single direction: the lowest value is ${a}, at ${xa}, and the highest is ${b}, at ${xb}`, mix: (a, b, per) => `it depends on the other parameters: in some curves it decreases by up to ${a} and in others it increases by up to ${b} ${per}`, same9: 'it does not change this result', bend: (ini, a, b, per) => `. The change is stronger at the ${ini ? 'start' : 'end'} of the range: ${a} ${per}, against ${b} at the ${ini ? 'end' : 'start'}`, best: (x, a, y, b) => `the highest value is with “${x}” (${a}) and the lowest with “${y}” (${b})`, bestM: ', on average', seg: (v, a, b) => a === b ? `“${v}” at ${a}` : `“${v}” from ${a} to ${b}`, cnt: (v, n, m) => `“${v}” at ${n} of ${m} points`,
     bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
     flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
-    many: (n, m, l, cut) => `That would be ${n} curves per chart, and the limit is ${m}. To fit, each parameter uses fewer values, always from the start to the end of its range: ${l}.` + (cut ? ` There are still too many combinations: ${m} are shown, spread among all of them.` : ''), same0: l => `This result does not change with: ${l}. Curves that coincide are shown only once.`, same1: (n, m) => `Of the ${n} curves, only ${m} are different: the ones that coincide are shown once, with the name of the first.`, weak: l => `It hardly changes with: ${l}. The curves are practically together; touch the chart to read each one.`, tone: (a, b) => `Each color is a value of: ${a}. The shade changes with: ${b}.`, noTab: 'There are too many curves for the table to fit in the report: use “Export data” → Excel in the Sweeps tab.',
-    lim: 'Sweep limit', lv: ['Normal', 'Extended', 'Maximum'], limH: (k, m, c, n) => `Up to ${k} points on the X axis, ${m} values per parameter and ${c} curves per chart.` + (n ? ' Uses more memory and may take longer. Raise the points or the curves in the fields above. If the device cannot handle it, the last sweep that worked comes back by itself.' : ''),
+    many: (n, m, l, cut) => `That would be ${n} curves per chart, and the limit is ${m}. To fit, each parameter uses fewer values, always from the start to the end of its range: ${l}.` + (cut ? ` There are still too many combinations: ${m} are shown, spread among all of them.` : ''), same0: l => `This result does not change with: ${l}. Curves that coincide are shown only once.`, same1: (n, m) => `Of the ${n} curves, only ${m} are different: the ones that coincide are shown once, with the name of the first.`, weak: l => `It hardly changes with: ${l}. The curves are practically together; touch the chart to read each one.`, noTab: 'There are too many curves for the table to fit in the report: use “Export data” → Excel in the Sweeps tab.',
+    fast: 'Enhanced processing', off: 'Off', on: 'On', fastH: n => `Calculates on ${n} cores of the device at the same time: large sweeps finish sooner, but it uses more battery and memory.`,
+    slow: 'This is taking a while. Turn on enhanced processing to use more cores of the device.', slowE: s => `This sweep took ${s} s. Remember to turn on enhanced processing: it uses more cores of the device and calculates faster.`, turnOn: 'Turn on now', noFast: 'This device did not accept enhanced processing. The calculation went on in the normal way.', cores: n => `${n} cores`,
+    mem: 'Memory for the sweep', memU: (a, b) => `This sweep uses about ${a} MB of ${b} MB.`, memT: (a, b) => ` To fit, the X axis goes from ${a} to ${b} points.`, memN: 'The values are an estimate.',
+    lim: 'Sweep limit', lv: ['Normal', 'Extended', 'Maximum', 'Fine tuning'], limH: (k, m, c, n) => `Up to ${k} points on the X axis, ${m} values per parameter and ${c} curves per chart.` + (n ? ' Uses more memory and may take longer. Raise the points or the curves in the fields above. If the device cannot handle it, the last sweep that worked comes back by itself.' : ''),
     ld: 'Calculating the sweep', ldP: (a, b) => `${a} of ${b} calculations`, ldT: s => s < 60 ? `about ${s} s left` : `about ${Math.round(s / 60)} min left`, ldD: 'Building the charts…',
     back: n => `The larger sweep did not fit in memory. I went back to the previous one, which had worked (${n} calculations).`, backD: n => `The last sweep did not finish: the app was closed or ran out of memory. I went back to the previous one, which had worked (${n} calculations).`, noMem: 'This sweep did not fit in memory. Lower the number of points or curves.', retry: 'Try again', prev: 'Back to the previous one',
-    stop: 'Stop', go: 'Calculate', stopped: 'Sweep stopped. To make it faster, lower the number of points or curves.', died: 'The last sweep of this calculator did not finish, so it did not start again by itself. If it was too heavy, lower the number of points or curves before calculating.',
+    wait: 'Choose everything you want. The calculation only starts when you scroll down to here.', stop: 'Stop', go: 'Calculate', stopped: 'Sweep stopped. To make it faster, lower the number of points or curves.', died: 'The last sweep of this calculator did not finish, so it did not start again by itself. If it was too heavy, lower the number of points or curves before calculating.',
     same: 'The start and the end of the range must be different.', logPos: 'The logarithmic scale needs a start and an end greater than zero.', int: 'Use a whole number', opt: 'Keep at least one option.', empty: 'This field cannot be empty.', by: 'versus: ', curves: 'One curve for each value of: ', all: 'Options', yes: 'yes', no: 'no',
   },
 };
 const t = () => TX[A.lang()];
 const COL = ['4472C4', 'ED7D31', '70AD47', 'E0B000', '9E6BD0', 'E0518A', '2BA7A7', '8C8C8C', 'A0662B', '5B9BD5', 'C0392B', '6B8E23'], MAXV = COL.length;
 // the limits the user can choose: points on the X axis, values of one parameter, curves of one chart (a power of two)
-const LV = [{ k: 201, m: MAXV, c: 64 }, { k: 1001, m: 24, c: 128 }, { k: 5001, m: 48, c: 256 }], lvl = C => LV[C.lv] || LV[0];
+const LV = [{ k: 201, m: MAXV, c: 64 }, { k: 1001, m: 24, c: 128 }, { k: 5001, m: 48, c: 256 }, { k: 20001, m: 64, c: 256 }], lvl = C => LV[C.lv] || LV[0];
+// ---- fine tuning: the memory the user gives to the sweep, in MB. Chrome and the Android app tell the limit of the page
+const memMax = () => { const m = performance.memory, d = navigator.deviceMemory; return Math.round(Math.max(100, Math.min(2000, m && m.jsHeapSizeLimit ? 0.7 * m.jsHeapSizeLimit / 1048576 : d ? 128 * d : 500)) / 10) * 10; };
+const memOf = C => Math.max(10, Math.min(memMax(), num(C.mem) ? C.mem : Math.min(150, memMax())));
+// what a sweep takes: the results of each point (BPP measured in Chrome) in every curve
+function need(B, C) {
+  const live = C.par.filter(p => p.o.k === 'list' || p.a !== p.b), pts = p => p.o.k === 'list' ? points(B, p).length : p.k; if (!live.length) return { mb: 0, f: 1, k: 0 };
+  const cv = C.mode === 'one' ? 1 : Math.min(lvl(C).c, live.slice(1).reduce((a, p) => a * (p.o.k === 'list' ? points(B, p).length : Math.max(1, p.m)), 1));
+  const n = C.mode === 'one' ? live.reduce((a, p) => a + pts(p), 0) : pts(live[0]) * cv, mb = n * (BPP + 16 * C.out.length) / 1048576, k = C.mode === 'one' ? Math.max(...live.map(p => p.k || 0)) : live[0].k || 0;
+  return { mb, k, f: C.lv === 3 ? Math.min(1, memOf(C) / (mb || 1)) : 1 };
+}
+const BPP = 70, fewer = (k, f) => f < 1 ? Math.max(Math.min(k, 11), Math.floor(k * f)) : k;
 // a parameter with more values than the palette goes through the colour wheel, from blue to red
 const hue = (h, n) => { if (n <= MAXV) return COL[h]; const H = 225 - 225 * h / (n - 1), L = H > 40 && H < 190 ? 0.4 : 0.52, f = k => { const q = (k + H / 30) % 12; return Math.round(255 * (L - 0.75 * Math.min(L, 1 - L) * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, '0'); }; return f(0) + f(8) + f(4); };
 const big = n => String(n).replace(/\B(?=(\d{3})+$)/g, A.lang() === 'pt' ? '.' : ',');   // 1.280.256
 // smallest and largest of a long list (Math.max(...list) fails with hundreds of thousands of values)
 const ends = l => { let a = Infinity, b = -Infinity; for (const v of l) { if (v < a) a = v; if (v > b) b = v; } return [a, b]; };
-// n colours: the curves of one family share the hue and change the shade
-const shade = (c, r, n) => { const f = n > 1 ? r / (n - 1) * 0.95 - 0.4 : 0; return [0, 2, 4].map(i => { const v = parseInt(c.substr(i, 2), 16); return Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f).toString(16).padStart(2, '0'); }).join(''); };
+// many combinations: every curve has its own colour. The hue jumps by the golden angle, so that neighbours never look alike, in three
+// tones (OKLCH) that can be read on the dark screen and on paper; the same combination has the same colour in every chart
+const many = j => {
+  const L = [0.66, 0.76, 0.56][j % 3], H = (j * 137.508 + 255) % 360 * Math.PI / 180;
+  for (let C = 0.17; ; C -= 0.01) {
+    const a = C * Math.cos(H), b = C * Math.sin(H), l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, q = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const v = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q];
+    if (C < 0.02 || v.every(x => x >= 0 && x <= 1)) return v.map(x => { x = Math.min(1, Math.max(0, x)); return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0'); }).join('').toUpperCase();
+  }
+};
 const PRE = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T' };
 const key = B => 'sweep_' + B.id, num = v => typeof v === 'number' && isFinite(v), sig = (v, n) => +(+v).toPrecision(n);
 const virt = (B, s) => B.meta.sheets[s].virt;
@@ -138,14 +163,14 @@ function load(B, D) {
   for (const p of s.par || []) { const c = A.STO.cellOf(B.id, p.n), o = c !== null && D.I.get(c); if (o && !par.some(x => x.o === o)) par.push({ ...fresh(B, o), ...p, o }); }
   let out = null; if (Array.isArray(s.out)) out = s.out.map(c => D.O.get(c)).filter(Boolean);
   if (!out) out = heads(B, D);
-  return fit({ lv: LV[s.lv] ? s.lv : 0, mode: s.mode === 'one' ? 'one' : 'comb', redo: !!s.redo, ser: /^E(12|24)$/.test(s.ser) ? s.ser : '', par, out });
+  return fit({ lv: LV[s.lv] ? s.lv : 0, mem: s.mem, mode: s.mode === 'one' ? 'one' : 'comb', redo: !!s.redo, ser: /^E(12|24)$/.test(s.ser) ? s.ser : '', par, out });
 }
 function heads(B, D) {
   const g = A.guideOf(B), s = B.meta.sheets.findIndex((x, i) => !x.virt && x.state === 'visible' && A.tabShown(B, i) && !(g && g.s === i) && x.cells.some(c => c[5] === 1)); let l = [];
   try { l = A.autoKeysWide(B, A.analyze(B, s), s).map(k => D.O.get(k.n || k.id)).filter(o => o && o.k === 'num'); } catch (e) { /* the user picks */ }
   return l.length ? l : [...D.O.values()].filter(o => o.k === 'num').slice(0, 2);
 }
-const pack = C => ({ lv: C.lv || 0, mode: C.mode, redo: C.redo, ser: C.ser, out: C.out.map(o => o.id), par: C.par.map(({ o, ...p }) => p) });
+const pack = C => ({ lv: C.lv || 0, ...(C.lv === 3 ? { mem: memOf(C) } : {}), mode: C.mode, redo: C.redo, ser: C.ser, out: C.out.map(o => o.id), par: C.par.map(({ o, ...p }) => p) });
 const save = (B, C) => A.LS.set(key(B), pack(C)), okKey = B => 'sweepok_' + B.id;
 // the last sweep that reached the end, when it is not the one of now
 const before = (B, C) => { const o = A.LS.get(okKey(B), null); return o && Array.isArray(o.par) && o.par.length && JSON.stringify(o) !== JSON.stringify(pack(C)) ? o : null; };
@@ -202,7 +227,7 @@ function evalAt(B, sets, outs, prs, ser, chk) {
 // f < 1 thins the points (the report has a time limit)
 function plan(B, C, f = 1) {
   const MAXC = lvl(C).c, bits = Math.log2(MAXC), live = C.par.filter(p => p.o.k === 'list' ? true : p.a !== p.b && num(p.a) && num(p.b)), G = [];
-  if (!live.length || !C.out.length) return null;
+  if (!live.length || !C.out.length) return null; f = Math.min(f, need(B, C).f);
   const xs = C.mode === 'one' ? live : live.slice(0, 1);
   for (const p of xs) {
     // only the combinations that are drawn are built: with 8 parameters of 12 values there would be millions of them
@@ -218,7 +243,7 @@ function plan(B, C, f = 1) {
       if (cut) return V.map((_, k) => { const z = two.indexOf(k); return z < 0 ? 0 : z < bits ? i >> (bits - 1 - z) & 1 : odd(i & (extra[(z - bits) % extra.length] | (z & 1 && bits > 6 ? 64 : 0) | (z & 2 && bits > 7 ? 128 : 0))); });
       const c = []; for (let k = V.length - 1; k >= 0; k--) { const m = V[k][1].length; c.unshift(i % m); i = Math.floor(i / m); } return c;
     }), fam = idx.map(c => c.map((j, k) => [V[k][0], V[k][1][j]]));
-    G.push({ max: MAXC, p, x: points(B, p, f < 1 ? Math.max(Math.min(p.k, 11), Math.round(p.k * f)) : p.k), n, fam, idx, cut, len: V.map(v => v[1].length) });
+    G.push({ max: MAXC, p, x: points(B, p, fewer(p.k, f)), n, fam, idx, cut, len: V.map(v => v[1].length) });
   }
   const ids = new Set(C.par.map(p => p.o.id)), prs = C.redo ? pairsOf(B).filter(q => !ids.has(q.inp.id) && B.consts.get(q.inp.id) > 0) : null;
   // checks that the design passes today: a point where one of them fails is reported
@@ -227,12 +252,28 @@ function plan(B, C, f = 1) {
   const chk = [...collect(B).O.values()].filter(o => (o.k === 'txt' || (o.pct && /^(efici[eê]ncia|rendimento|efficiency)/i.test(o.lab))) && !fails(o));
   // one calculation per point of each curve; a function for each one would take more memory than the results
   const none = []; let n = 0; for (const g of G) { g.y = g.fam.map(() => []); g.bad = g.fam.map(() => []); g.at = n; n += g.fam.length * g.x.length; }
+  // when only part of the combinations is calculated, no two curves differ in one parameter alone. For the conclusions, some
+  // points are calculated again with only that parameter changed
+  const main = n, duo = [];
+  for (const g of G) if (g.cut) {
+    g.duo = g.len.map(() => []); const J = [...new Set([0, 1, 2, 3, 4, 5].map(a => Math.floor((a + 0.5) * g.fam.length / 6)))], X2 = [...new Set([0.25, 0.75].map(a => Math.round(a * (g.x.length - 1))))];
+    g.len.forEach((m, k) => { if (m === 2) for (const j of J) for (const i of X2) duo.push([g, k, j, i]); });
+  }
+  n += duo.length;
   const job = k => {
+    if (k >= main) {
+      const [g, q, j, i] = duo[k - main], a = g.idx[j][q], o = g.fam.find((_, z) => g.idx[z][q] !== a)[q], y = evalAt(B, [[g.p.o.id, g.x[i]], ...g.fam[j].map(([p, v], z) => [p.o.id, z === q ? o[1] : v])], C.out, prs, C.ser);
+      g.duo[q].push(a ? [y, g.y[j][i]] : [g.y[j][i], y]); return;
+    }
     let a = G.length - 1; while (G[a].at > k) a--; const g = G[a], i = (k - g.at) % g.x.length, j = (k - g.at - i) / g.x.length;
     g.y[j][i] = evalAt(B, [[g.p.o.id, g.x[i]], ...g.fam[j].map(([q, v]) => [q.o.id, v])], C.out, prs, C.ser, () => { const f = chk.filter(fails); g.bad[j][i] = f.length ? f : none; });
   };
   // the marker follows the same rule as the curves: with the components redone, it is the design of today redone too
-  const real = C.out.map(o => B.v(o.id)); return { G, n, job, all: () => { for (let k = 0; k < n; k++) job(k); }, real, base: prs ? evalAt(B, [], C.out, prs, C.ser) : real, redo: !!prs };
+  const real = C.out.map(o => B.v(o.id)); // what the other cores need to calculate the same points, and where their answers go
+  const spec = () => ({ G: G.map(g => ({ at: g.at, p: g.p.o.id, x: g.x, fam: g.fam.map(c => c.map(([q, v]) => [q.o.id, v])) })), outs: C.out.map(o => ({ id: o.id })), chk: chk.map(o => ({ id: o.id, txt: o.k === 'txt' })), prs: prs && prs.map(q => ({ cap: q.cap, inp: { id: q.inp.id }, th: { id: q.th.id } })), ser: C.ser });
+  const put = (k, y, bad) => { let a = G.length - 1; while (G[a].at > k) a--; const g = G[a], i = (k - g.at) % g.x.length, j = (k - g.at - i) / g.x.length; g.y[j][i] = y; g.bad[j][i] = bad; };
+  const badOf = l => { const f = chk.filter((o, i) => o.k === 'txt' ? A.stat(B, o.c, l[i]) === 'bad' : l[i]); return f.length ? f : none; };
+  return { G, n, main, spec, put, badOf, job, all: () => { for (let k = 0; k < n; k++) job(k); }, real, base: prs ? evalAt(B, [], C.out, prs, C.ser) : real, redo: !!prs };
 }
 
 // ---- from numbers to charts
@@ -266,8 +307,8 @@ function charts(B, C, R) {
       const lg = lo > 0 && hi / lo > 1000, sc = v => lg ? Math.log(v) : v, span = sc(hi) - sc(lo);
       const force = g.len.map((m, k) => { if (m < 2 || g.cut || drop.includes(k)) return 0; const first = new Map(); let d = 0; for (const j of cur) { const s = g.idx[j].filter((_, q) => q !== k).join(); if (!first.has(s)) { first.set(s, j); continue; } const a = g.y[first.get(s)], b = g.y[j]; for (let x = 0; x < g.x.length; x++) if (num(a[x][i]) && num(b[x][i])) d = Math.max(d, Math.abs(sc(a[x][i]) - sc(b[x][i]))); } return d; }), few = g.x.length > 1201 && !list ? j => thin(g, j, i) : () => null;
       const weak = flat || !(span > 0) ? [] : force.map((d, k) => k).filter(k => force[k] > 0 && force[k] < 0.02 * span);
-      const lead = cur.length > MAXV ? (g.cut ? g.len.findIndex(m => m > 1) : force.indexOf(Math.max(...force))) : -1, tones = {}, seen = {}; if (lead >= 0) for (const j of cur) tones[g.idx[j][lead]] = (tones[g.idx[j][lead]] || 0) + 1;
-      const color = (j, a) => { if (lead < 0) return COL[a]; const h = g.idx[j][lead]; seen[h] = (seen[h] || 0) + 1; return shade(hue(h, g.len[lead]), seen[h] - 1, tones[h]); };
+      const lead = cur.length > MAXV ? (g.cut ? g.len.findIndex(m => m > 1) : force.indexOf(Math.max(...force))) : -1, alone = lead >= 0 && new Set(cur.map(j => g.idx[j][lead])).size === cur.length;
+      const color = (j, a) => lead < 0 ? COL[a] : alone ? hue(g.idx[j][lead], g.len[lead]) : many(j);
       const series = cur.map((j, a) => ({ name: part(g.fam[j]).length ? curveName(B, part(g.fam[j])) : '', color: color(j, a), noline: list, marker: list ? 'circle' : 'none', pts: (few(j) || g.x.map((_, k) => k)).map(k => { const x = g.x[k]; const v = g.y[j][k][i]; return [list ? k : sig(x * sx.k, 10), num(v) ? sig((flat ? n[0] : v) * sy.k, 10) : null, k]; }) }));
       const b0 = R.base[i], y0 = flat && num(b0) && Math.abs(b0 - n[0]) <= 1e-6 * Math.abs(b0) ? n[0] : b0, in0 = !list && num(x0) && num(y0) && x0 >= Math.min(g.p.a, g.p.b) && x0 <= Math.max(g.p.a, g.p.b);
       const at0 = in0 && [sig(x0 * sx.k, 10), sig(y0 * sy.k, 10), 0];
@@ -275,7 +316,7 @@ function charts(B, C, R) {
       if (in0 && series.length === 1 && !series[0].name && !g.x.includes(x0)) { const P = series[0].pts, k = P.findIndex(p => p[0] > at0[0]); if (k > 0) P.splice(k, 0, at0); }
       const say = v => withU(sig(v * sy.k, 5), sy.u), r0 = R.real[i], dif = R.redo && num(r0) && num(b0) && say(r0) !== say(b0) ? t().real(C.ser, say(b0), say(r0)) : '';
       if (in0) series.push({ name: R.redo ? t().projR(C.ser) : t().proj, color: A.dark() ? 'F2F5F8' : '1D232B', noline: true, marker: 'diamond', pts: [at0] });
-      G.ch.push({ o, i, sy, flat, span: hi - lo, n: n.length, drop, fixed, tone: lead < 0 ? null : lead, notes: [flat || fixed ? t().flat : drop.length ? t().same0(drop.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', !flat && cur.length < all0 ? t().same1(all0, cur.length) : '', weak.length ? t().weak(weak.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', dif, miss && !text ? t().gap(miss, all.length) : ''].filter(Boolean),
+      G.ch.push({ o, i, sy, flat, span: hi - lo, n: n.length, drop, fixed, notes: [flat || fixed ? t().flat : drop.length ? t().same0(drop.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', !flat && cur.length < all0 ? t().same1(all0, cur.length) : '', weak.length ? t().weak(weak.map(k => A.plainLab(g.fam[0][k][0].o.lab)).join(' · ')) : '', dif, miss && !text ? t().gap(miss, all.length) : ''].filter(Boolean),
         data: n.length ? { kind: 'xy', series, categorical: list, cats: list ? g.x.map(v => A.fixTxt(B, v)) : undefined, xaxis: { title: xt, log: !list && g.p.log && g.x[0] > 0 && g.x[g.x.length - 1] > 0, min: null, max: null }, yaxis: { title: sy.u, log: lg, min: null, max: null }, y2axis: null, title: '', dec: A.lang() === 'pt' ? ',' : '.' } : null });
       const xa = n.length && G.ch[G.ch.length - 1].data.xaxis; if (xa && !list && !xa.log) { const v = g.x.map(x => x * sx.k); xa.min = sig(Math.min(...v), 10); xa.max = sig(Math.max(...v), 10); }
     });
@@ -337,9 +378,8 @@ function concl(B, C, G, c) {
     if (m < 2 || c.drop.includes(k)) return;
     const q = g.fam[0][k][0], vs = Array(m), by = new Map(); let U = [];
     g.idx.forEach((ix, j) => { vs[ix[k]] = g.fam[j][k][1]; const s = ix.filter((_, a) => a !== k).join(); if (!by.has(s)) by.set(s, Array(m)); by.get(s)[ix[k]] = j; });
-    if (g.cut) {   // not every combination was calculated: the average of each value
-      const sum = Array(m).fill(0), n = Array(m).fill(0); g.idx.forEach((ix, j) => at.forEach(x => { const v = Y(j, x); if (num(v)) { sum[ix[k]] += v; n[ix[k]]++; } }));
-      const P = sum.map((v, l) => n[l] ? v / n[l] : null); if (!P.every(num) || ends(P)[1] - ends(P)[0] < 0.01 * c.span) return; U = [P];
+    if (g.cut) {   // not every combination was calculated: the pairs of points where only this parameter changes
+      U = g.duo[k].map(([a, b]) => [a[i], b[i]]);
     } else for (const js of by.values()) { if (js.includes(undefined)) continue; for (const x of at) U.push(js.map(j => Y(j, x))); }
     put(q, effect(o, q, q.o.k === 'list' ? vs.map(v => A.fixTxt(B, v)) : vs, scale(q.o, q.o.k === 'list' ? [] : vs), U, false, rough));
   });
@@ -350,8 +390,7 @@ const conHtml = l => l.length ? `<div class="swc2"><b>${A.esc(t().con)}</b><ul>$
 // which parameters the names of the curves stand for
 const famNote = (G, c) => {
   const l = G.g.fam[0].map(([q], k) => [q.o.lab, k]).filter(([, k]) => !c || !c.drop.includes(k)); if (!l.length) return '';
-  const o = c && c.tone !== null ? l.filter(([, k]) => k !== c.tone && G.g.len[k] > 1) : [];
-  return t().curves + l.map(x => x[0]).join(' · ') + (o.length ? '. ' + t().tone(G.g.fam[0][c.tone][0].o.lab, o.map(x => x[0]).join(' · ')) : '');
+  return t().curves + l.map(x => x[0]).join(' · ');
 };
 const manyNote = G => G.g.n > G.g.fam.length ? t().many(A.NUM.show(G.g.n), G.g.max, G.g.fam[0].map(([q], k) => `${q.o.lab}: ${G.g.len[k]}`).join('; '), G.g.cut) : '';
 // "the circuit does not pass the checks at 6 of 41 points (from 2.5 V to 3.6 V): …"
@@ -367,7 +406,7 @@ const outLab = (G, c) => c.o.lab + (c.o.where && G.ch.some(q => q !== c && q.o.l
 const title = (c, G) => A.mathLab(outLab(G, c)) + `<small>${A.esc(t().by)}${A.mathLab(G.g.p.o.lab)}</small>`;
 
 // ---- the tab
-function render(B, body, user, msg) {
+function render(B, body, user, msg, now) {
   runId++;
   const D = collect(B), C = load(B, D), X = t(), e = A.esc, ic = A.icon, IC = A.IC, two = C.par.length > 1, prs = pairsOf(B).length > 0;
   const seg = (id, l, cur) => `<div class="seg sws" data-sg="${id}">${l.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${e(n)}</button>`).join('')}</div>`;
@@ -382,12 +421,19 @@ function render(B, body, user, msg) {
   body.innerHTML = `<div class="note loose">${e(X.intro)}</div>
   <div class="sec"><div class="sh">${e(X.par)}</div>${C.par.map(parCard).join('') || `<div class="note">${e(X.none)}</div>`}<div class="swb"><button type="button" class="btn${C.par.length ? '' : ' pri'}" data-a="par">${e(X.addP)}</button></div></div>
   <div class="sec"><div class="sh">${e(X.out)}</div>${C.out.map((o, i) => `<div class="it"><div class="lb">${A.mathLab(o.lab)}<small>${A.mathLab(o.where)}</small></div><div class="vv"><span class="v">${A.mathLab(valTxt(o, B.v(o.id)))}</span></div><button type="button" class="ic" data-ro="${i}" aria-label="${e(X.rm)}: ${e(A.plainLab(o.lab))}">${ic(IC.close)}</button></div>`).join('') || `<div class="note">${e(X.noneO)}</div>`}<div class="swb"><button type="button" class="btn" data-a="out">${e(X.addO)}</button></div></div>
-  ${C.par.some(p => p.o.k !== 'list') ? `<div class="swl">${e(X.lim)}</div>` + seg('lv', X.lv.map((n, i) => [i, n]), C.lv) + `<div class="note loose swn">${e(X.limH(big(lvl(C).k), lvl(C).m, lvl(C).c, C.lv))}</div>` : ''}
+  ${C.par.some(p => p.o.k !== 'list') ? `<div class="swl">${e(X.lim)}</div>` + seg('lv', X.lv.map((n, i) => [i, n]), C.lv) + `<div class="note loose swn">${e(X.limH(big(lvl(C).k), lvl(C).m, lvl(C).c, C.lv))}</div>` + (C.lv === 3 ? `<div class="swm"><label for="swmem">${e(X.mem)} <b></b></label><div><button type="button" class="btn" data-mm="-10" aria-label="−10 MB">−</button><input type="range" id="swmem" min="10" max="${memMax()}" step="10" value="${memOf(C)}"><button type="button" class="btn" data-mm="10" aria-label="+10 MB">+</button></div><p></p></div>` : '') : ''}
+  ${C.par.length && CORES ? `<div class="swl">${e(X.fast)}</div>` + seg('fast', [[false, X.off], [true, X.on]], isFast()) + `<div class="note loose swn">${e(X.fastH(CORES))}</div>` : ''}
   ${two ? seg('mode', [['comb', X.comb], ['one', X.one]], C.mode) + `<div class="note loose swn">${e(C.mode === 'one' ? X.oneH : X.combH)}</div>` : ''}
   ${prs ? `<div class="swl">${e(X.comp)}</div>` + seg('redo', [[false, X.fix], [true, X.redo]], C.redo) + `<div class="note loose swn">${e(C.redo ? X.redoH : X.fixH)}</div>` + (C.redo ? `<div class="swl">${e(X.ser)}</div>` + seg('ser', [['', X.ideal], ['E24', 'E24'], ['E12', 'E12']], C.ser) : '') : ''}
   <div id="swmsg" class="note loose" role="status" hidden></div><div id="swst" class="note loose" role="status" hidden></div><div id="swres"></div>`;
   const again = () => { save(B, C); const y = window.scrollY; render(B, body, true); window.scrollTo(0, y); };
-  const go = () => { save(B, C); run(B, C, body); };
+  const go = () => { save(B, C); memo(); arm(B, C, body); };
+  const memo = () => {
+    const d = body.querySelector('.swm'); if (!d) return; const q = need(B, C), m = memOf(C), s = v => v < 1 ? '< 1' : big(Math.round(v));
+    d.querySelector('b').textContent = big(m) + ' MB'; d.querySelector('p').textContent = X.memU(s(q.mb * q.f), big(m)) + (fewer(q.k, q.f) < q.k ? X.memT(big(q.k), big(fewer(q.k, q.f))) : '') + ' ' + X.memN;
+  };
+  const mr = body.querySelector('#swmem');
+  if (mr) { mr.oninput = () => { C.mem = +mr.value; memo(); }; mr.onchange = () => { C.mem = +mr.value; go(); }; body.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { mr.value = +mr.value + +b.dataset.mm; mr.onchange(); }); memo(); }
   // the two ends of a range share the submultiple that suits the larger one
   const show = i => { const p = C.par[i], s = scale(p.o, [p.a, p.b]); body.querySelectorAll(`[data-u="${i}"]`).forEach(x => x.textContent = s.u); body.querySelectorAll(`[data-f^="${i},"]`).forEach(x => { const f = x.dataset.f.split(',')[1]; x.value = f === 'a' || f === 'b' ? A.NUM.show(sig(p[f] * s.k, 6)) : p[f]; }); };
   const read = (p, raw) => {
@@ -399,6 +445,8 @@ function render(B, body, user, msg) {
     if (end) el.numPreview = raw => { if (!String(raw).trim()) return null; const q = read(p, raw); return q.err ? { t: q.err, bad: 1 } : { t: '= ' + valTxt(p.o, q.v) }; };
     el.onfocus = () => el.select(); el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } };
     let was = ''; el.addEventListener('focus', () => { was = el.value; });
+    // the charts on the screen no longer match what is being typed
+    el.addEventListener('input', () => { if (body.querySelector('#swres').firstChild && !body.querySelector('.swwait')) arm(B, C, body); });
     el.onblur = () => {
       if (el.value === was) return;
       if (end) {
@@ -411,7 +459,8 @@ function render(B, body, user, msg) {
   C.par.forEach((p, i) => { if (p.o.k !== 'list') show(i); });
   body.querySelectorAll('[data-sg] button').forEach(b => b.onclick = () => {
     const [k, i] = b.parentNode.dataset.sg.split(','), v = b.dataset.v;
-    if (k === 'log') { const p = C.par[i]; if (v === 'true' && !(p.a > 0 && p.b > 0)) { A.NUM.notice(X.logPos); return; } p.log = v === 'true'; } else if (k === 'redo') C.redo = v === 'true'; else if (k === 'lv') { C.lv = +v; fit(C); } else C[k] = v;
+    if (k === 'fast') { A.LS.set('sweepfast', v === 'true'); noFast = false; }
+    else if (k === 'log') { const p = C.par[i]; if (v === 'true' && !(p.a > 0 && p.b > 0)) { A.NUM.notice(X.logPos); return; } p.log = v === 'true'; } else if (k === 'redo') C.redo = v === 'true'; else if (k === 'lv') { C.lv = +v; fit(C); } else C[k] = v;
     again();
   });
   body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { C.par.splice(+b.dataset.rm, 1); again(); });
@@ -431,14 +480,14 @@ function render(B, body, user, msg) {
   if (!user && dead === B.id && plan(B, C)) { if (!goBack(B, C, body, X.backD)) hold(B, C, body, X.died); return; }
   // the notice stays (the page may draw the tab again by itself) until something is changed here
   if (msg) note = { id: B.id, L: A.lang(), txt: msg.txt, cfg: msg.cfg }; else if (user || (note && (note.id !== B.id || note.L !== A.lang()))) note = null;
-  if (note) { const m = body.querySelector('#swmsg'), f = note.cfg; m.hidden = false; m.innerHTML = '<span></span><button type="button" class="btn"></button>'; m.firstChild.textContent = note.txt; m.lastChild.textContent = X.retry; m.lastChild.onclick = () => { A.LS.set(key(B), f); render(B, body, true); }; }
-  run(B, C, body);
+  if (note) { const m = body.querySelector('#swmsg'), f = note.cfg; m.hidden = false; m.innerHTML = '<span></span><button type="button" class="btn"></button>'; m.firstChild.textContent = note.txt; m.lastChild.textContent = X.retry; m.lastChild.onclick = () => { A.LS.set(key(B), f); render(B, body, true, null, true); }; }
+  now || (msg && msg.now) ? run(B, C, body) : arm(B, C, body);
 }
 // the sweep did not work out: the last one that did takes its place
-function goBack(B, C, body, txt) {
+function goBack(B, C, body, txt, now) {
   const o = before(B, C); if (!o) return false;
   const cfg = pack(C); dead = null; A.LS.set(key(B), o); ended(B);
-  const R = plan(B, load(B, collect(B))); render(B, body, true, { txt: txt(big(R ? R.n : 0)), cfg }); return true;
+  const R = plan(B, load(B, collect(B))); render(B, body, true, { txt: txt(big(R ? R.n : 0)), cfg, now }); return true;
 }
 const plainKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function picker(B, D, k, sel, set) {
@@ -466,23 +515,89 @@ function picker(B, D, k, sel, set) {
 const RUN = 'sweep_run', ended = B => { if (A.LS.get(RUN, null) === B.id) A.LS.set(RUN, null); };
 function say(body, txt, btn, fn) { const st = body.querySelector('#swst'); st.hidden = false; st.innerHTML = `<span></span><button type="button" class="btn">${A.esc(btn)}</button>`; st.firstChild.textContent = txt; st.lastChild.onclick = fn; return st; }
 function hold(B, C, body, txt) {
-  runId++; loading(null); body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; const st = say(body, txt, t().go, () => run(B, C, body)), o = before(B, C);
-  if (o) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t().prev; b.onclick = () => { A.LS.set(key(B), o); ended(B); render(B, body, true); }; st.appendChild(b); }
+  runId++; if (disarm) disarm(); loading(null); body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; const st = say(body, txt, t().go, () => run(B, C, body)), o = before(B, C);
+  if (o) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t().prev; b.onclick = () => { A.LS.set(key(B), o); ended(B); render(B, body, true, null, true); }; st.appendChild(b); }
 }
 // ---- the screen shown while the sweep is calculated: how much is done, how long it still takes and the button to stop
 let stopNow = null;
 function loading(stop, ttl) {
   const old = document.getElementById('swload'); if (old) old.remove(); stopNow = stop; if (!stop) return null;
   const X = t(), d = document.createElement('div'); ttl = ttl || X.ld; d.id = 'swload'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', ttl);
-  d.innerHTML = `<div class="swlb"><i class="swsp"></i><b>${A.esc(ttl)}</b><div class="swpb" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="swpt"><strong></strong><span></span></div><button type="button" class="btn">${A.esc(X.stop)}</button></div>`;
-  d.querySelector('button').onclick = () => stop(); document.body.appendChild(d);
-  return { set(f, txt) { const p = Math.floor(100 * f); d.querySelector('.swpb').setAttribute('aria-valuenow', p); d.querySelector('.swpb i').style.width = 100 * f + '%'; d.querySelector('strong').textContent = p + '%'; d.querySelector('.swpt span').textContent = txt; } };
+  d.innerHTML = `<div class="swlb"><i class="swsp"></i><b>${A.esc(ttl)}</b><div class="swpb" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="swpt"><strong></strong><span></span></div><div class="swrm" role="status"></div><button type="button" class="btn">${A.esc(X.stop)}</button></div>`;
+  d.lastChild.lastChild.onclick = () => stop(); document.body.appendChild(d);
+  return { tip(txt, btn, fn) { const r = d.querySelector('.swrm'); r.innerHTML = '<p></p><button type="button" class="btn pri"></button>'; r.firstChild.textContent = txt; r.lastChild.textContent = btn; r.lastChild.onclick = () => { r.innerHTML = ''; fn(); }; }, set(f, txt) { const p = Math.floor(100 * f); d.querySelector('.swpb').setAttribute('aria-valuenow', p); d.querySelector('.swpb i').style.width = 100 * f + '%'; d.querySelector('strong').textContent = p + '%'; d.querySelector('.swpt span').textContent = txt; } };
+}
+// ---- enhanced processing: a copy of the calculator in each core, and each one calculates some of the points
+const SLOW = 3000, CORES = typeof Worker === 'undefined' || typeof Blob === 'undefined' ? 0 : Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+let noFast = false; const isFast = () => A.LS.get('sweepfast', false) === true, canFast = () => CORES > 0 && !noFast;
+function turnOn(body) { A.LS.set('sweepfast', true); body.querySelectorAll('[data-sg="fast"] button').forEach(x => { const on = x.dataset.v === 'true'; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
+// runs inside each core, from its text: it only sees XL, num, settle and evalAt
+function core() {
+  let B, S, seen;
+  self.onmessage = ev => {
+    const d = ev.data;
+    if (d.meta) {
+      B = new XL.Book(d.meta, (0, eval)('(' + d.mk + ')'), d.order, d.cached); for (const t of B.growTables()) { const w = d.grow.find(x => x[0] === t.s && x[1] === t.L); if (w) B.setRows(t, w[2]); }
+      B.consts = new Map(d.consts); B.calc(); S = d.spec; seen = new Map(); self.postMessage({ ready: 1 }); return;
+    }
+    const [a, b] = d.job, O = S.outs.length, y = new Float64Array((b - a) * O), at = new Uint32Array(b - a), add = [], odd = [];
+    for (let k = a; k < b; k++) {
+      let z = S.G.length - 1; while (S.G[z].at > k) z--; const g = S.G[z], i = (k - g.at) % g.x.length, j = (k - g.at - i) / g.x.length;
+      evalAt(B, [[g.p, g.x[i]], ...g.fam[j]], S.outs, S.prs, S.ser, () => {
+        const l = S.chk.map(o => { const v = B.v(o.id); return o.txt ? (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null) : num(v) && v > 1 + 1e-9; }), s = JSON.stringify(l);
+        if (!seen.has(s)) { seen.set(s, seen.size); add.push(l); } at[k - a] = seen.get(s);
+      }).forEach((v, n) => { const p = (k - a) * O + n; if (typeof v === 'number') y[p] = v; else { y[p] = NaN; if (v !== null) odd.push([p, v]); } });
+    }
+    self.postMessage({ job: d.job, y, at, add, odd }, [y.buffer, at.buffer]);
+  };
+}
+function team(B, R, todo, step, end, back) {
+  const src = A.srcOf(B), spec = R.spec(), O = spec.outs.length, url = URL.createObjectURL(new Blob(["'use strict';const XLCORE=" + XLCORE + ';XLCORE(self);const XL=self.XL,A={ESER:' + JSON.stringify(A.ESER) + '},num=' + num + ';' + settle + evalAt + '(' + core + ')();'], { type: 'text/javascript' }));
+  const Q = todo.map(x => x.slice()), W = [], total = Q.reduce((a, [x, y]) => a + y - x, 0); let size = 16, left = total, dead = false;
+  const first = { meta: { ...B.meta, images: [] }, mk: String(src.mk), order: src.order, cached: src.cached, grow: B.growTables().map(x => [x.s, x.L, x.n]), consts: [...B.consts], spec };
+  const stop = () => { dead = true; clearTimeout(h); W.forEach(w => w.terminate()); URL.revokeObjectURL(url); };
+  const lost = () => { if (dead) return; stop(); back([...W.flatMap(w => w.on), ...Q].sort((a, b) => a[0] - b[0])); };
+  const next = w => { if (!Q.length) return; const r = Q[0], n = Math.min(size, r[1] - r[0]), j = [r[0], r[0] + n]; r[0] += n; if (r[0] >= r[1]) Q.shift(); w.on.push(j); j.t = performance.now(); w.postMessage({ job: [j[0], j[1]] }); };
+  const h = setTimeout(() => { if (!W.some(w => w.ok)) lost(); }, 15000);
+  const n = Math.min(CORES, Math.max(1, Math.ceil(total / 32)));
+  for (let i = 0; i < n; i++) {
+    const w = new Worker(url); w.on = []; w.bad = []; W.push(w); w.onerror = ev => { ev.preventDefault && ev.preventDefault(); lost(); }; w.onmessageerror = lost;
+    w.onmessage = ev => {
+      if (dead) return; const d = ev.data; if (d.ready) { w.ok = true; next(w); next(w); return; }
+      const [a, b] = d.job, j = w.on.shift(); for (const l of d.add) w.bad.push(R.badOf(l)); const odd = new Map(d.odd);
+      for (let k = a; k < b; k++) { const y = new Array(O); for (let o = 0; o < O; o++) { const p = (k - a) * O + o, v = d.y[p]; y[o] = v === v ? v : odd.has(p) ? odd.get(p) : null; } R.put(k, y, w.bad[d.at[k - a]]); }
+      // stretches of about a tenth of a second (each core has two waiting)
+      const ms = (performance.now() - j.t) / 2; size = Math.max(8, Math.min(2000, Math.round((b - a) * Math.min(4, 100 / Math.max(1, ms))))); left -= b - a; next(w);
+      step(b - a); if (!dead && !left) { stop(); end(); }
+    };
+    w.postMessage(first);
+  }
+  return { n, stop };
 }
 // Chrome and the Android app tell how much memory the page uses: it stops before the system closes the page
 const full = () => { const m = performance.memory; return !!m && m.jsHeapSizeLimit > 0 && m.usedJSHeapSize > 0.85 * m.jsHeapSizeLimit; };
+// nothing is calculated while the choices are being made: it waits for the page to be scrolled down to the charts
+let disarm = null;
+function arm(B, C, body) {
+  runId++; loading(null); if (disarm) disarm();
+  const box = body.querySelector('#swres'), st = body.querySelector('#swst'); A.calc().charts = []; st.hidden = true; st.innerHTML = '';
+  if (!C.par.length || !C.out.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="swwait"><p>${A.esc(t().wait)}</p><button type="button" class="btn">${A.esc(t().go)}</button></div>`;
+  let y0 = null;
+  // the page puts its own position back after a redraw: only what moves after that is the user scrolling
+  const h = setTimeout(() => { y0 = window.scrollY; }, 150);
+  const fire = () => { const f = document.activeElement; if (f && body.contains(f) && f.matches('input')) f.blur(); if (body.isConnected && box.isConnected) run(B, C, body); };
+  const on = () => {
+    if (!box.isConnected) { off(); return; } if (y0 === null) return; if (A.sheetOpen()) { y0 = window.scrollY; return; }
+    y0 = Math.min(y0, window.scrollY); if (window.scrollY - y0 > 20 && box.getBoundingClientRect().top < 0.6 * window.innerHeight) fire();
+  };
+  const off = () => { clearTimeout(h); window.removeEventListener('scroll', on); if (disarm === off) disarm = null; };
+  disarm = off; window.addEventListener('scroll', on, { passive: true }); box.querySelector('button').onclick = fire;
+}
 function run(B, C, body) {
-  const id = ++runId, st = body.querySelector('#swst'); loading(null); let R, i = 0, box = null, t1 = performance.now();
-  const fail = () => { if (id !== runId) return; runId++; R = null; loading(null); body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; B.calc(); ended(B); if (!goBack(B, C, body, t().back)) hold(B, C, body, t().noMem); };
+  if (disarm) disarm(); const wt = body.querySelector('.swwait'); if (wt) wt.querySelector('button').disabled = true;
+  const id = ++runId, st = body.querySelector('#swst'); loading(null); let R, box = null, t1 = performance.now();
+  const fail = () => { if (id !== runId) return; runId++; R = null; loading(null); body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; B.calc(); ended(B); if (!goBack(B, C, body, t().back, true)) hold(B, C, body, t().noMem); };
   try { R = plan(B, C); } catch (e) { fail(); return; }
   if (!R) { st.hidden = true; body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; ended(B); return; }
   if (dead === B.id) dead = null; A.LS.set(RUN, B.id); st.hidden = true; st.innerHTML = '';
@@ -494,15 +609,35 @@ function run(B, C, body) {
     // it only counts as good after the charts are on the screen for a while
     setTimeout(() => { if (id !== runId) return; if (full()) { fail(); return; } if (!away()) A.LS.set(okKey(B), pack(C)); ended(B); }, C.lv ? 1500 : 400);
   };
-  const step = () => {
-    if (id !== runId) return;
-    if (away()) { loading(null); ended(B); return; }
-    const t0 = performance.now(); try { while (i < R.n && performance.now() - t0 < 40) R.job(i++); if (full()) throw new RangeError('memory'); } catch (e) { fail(); return; } finally { B.calc(); }
-    const el = performance.now() - t1;
-    if (!box && (i < R.n ? el > 250 : R.n > 20000)) box = loading(() => { ended(B); hold(B, C, body, t().stopped); });
-    if (i < R.n) { if (box) box.set(i / R.n, t().ldP(big(i), big(R.n)) + (el > 1500 ? ' · ' + t().ldT(Math.max(1, Math.ceil(el * (R.n / i - 1) / 1000))) : '')); setTimeout(step, 0); return; }
-    if (box) { box.set(1, t().ldD); setTimeout(end, 60); } else end();   // the time for the screen to show the message
+  // the points still to calculate, in stretches: this page takes them, or the other cores when the enhanced processing is on
+  let q = [[0, R.main]], done = 0, pool = null, tip = false; const wasOff = !isFast();
+  const show = el => {
+    if (!box && (done < R.n ? el > 250 : R.n > 20000)) box = loading(() => { if (pool) pool.stop(); ended(B); hold(B, C, body, t().stopped); });
+    if (box) box.set(done / R.n, t().ldP(big(done), big(R.n)) + (pool ? ' · ' + t().cores(pool.n) : '') + (el > 1500 && done < R.n ? ' · ' + t().ldT(Math.max(1, Math.ceil((performance.now() - t2) * (R.n - done) / Math.max(1, done - d2) / 1000))) : ''));
+    if (box && !pool && !tip && el > SLOW && canFast() && !isFast()) { tip = true; box.tip(t().slow, t().turnOn, () => { turnOn(body); if (id === runId && !pool) share(); }); }
   };
+  let t2 = t1, d2 = 0;   // the time left follows the pace since the way of calculating changed
+  const gone = () => { if (id === runId && !away()) return false; if (pool) { pool.stop(); pool = null; } if (id === runId) { loading(null); ended(B); } return true; };
+  const last = () => {
+    try { for (let k = R.main; k < R.n; k++) R.job(k); } catch (e) { fail(); return; } finally { B.calc(); }
+    done = R.n; const el = performance.now() - t1; show(el); const fin = () => { end(); if (id === runId && !away() && wasOff && !isFast() && el > SLOW && canFast()) say(body, t().slowE(big(Math.round(el / 1000))), t().turnOn, () => { turnOn(body); st.hidden = true; }); };
+    if (box) { box.set(1, t().ldD); setTimeout(fin, 60); } else fin();   // the time for the screen to show the message
+  };
+  const step = () => {
+    if (pool || gone()) return;
+    const t0 = performance.now(); try { while (q.length && performance.now() - t0 < 40) { R.job(q[0][0]++); done++; if (q[0][0] >= q[0][1]) q.shift(); } if (full()) throw new RangeError('memory'); } catch (e) { fail(); return; } finally { B.calc(); }
+    if (!q.length) { last(); return; }
+    show(performance.now() - t1); setTimeout(step, 0);
+  };
+  const share = () => {
+    t2 = performance.now(); d2 = done;
+    const back = rest => { pool = null; if (gone()) return; noFast = true; q = rest; t2 = performance.now(); d2 = done; A.toast(t().noFast); step(); };
+    try {
+      pool = team(B, R, q, n => { if (gone()) return; done += n; if (full()) { pool.stop(); pool = null; fail(); return; } show(performance.now() - t1); }, () => { pool = null; if (!gone()) last(); }, back);
+    } catch (e) { const r = q; pool = null; back(r); }
+  };
+  // a short sweep ends before the other cores are ready: they only come in when there is work left
+  if (isFast() && canFast()) { const t0 = performance.now(); try { while (q.length && performance.now() - t0 < 60) { R.job(q[0][0]++); done++; if (q[0][0] >= q[0][1]) q.shift(); } } catch (e) { fail(); return; } finally { B.calc(); } if (q.length) { share(); return; } }
   step();
 }
 // a chart takes memory only while it is near the screen: dozens of them at once bring a phone down
@@ -594,5 +729,5 @@ function img(d) {
     return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
   } finally { host.remove(); }
 }
-return { init(a) { A = a; dead = A.LS.get(RUN, null); }, render, report, collect, load, plan, charts, concl, book, table, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt, cancel: () => { if (!stopNow) return false; stopNow(); return true; } };
+return { team, need, init(a) { A = a; dead = A.LS.get(RUN, null); }, render, report, collect, load, plan, charts, concl, book, table, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt, cancel: () => { if (!stopNow) return false; stopNow(); return true; } };
 })();

@@ -163,6 +163,9 @@ async function getBook(id, L) {
     B.meta.sheets.push({ name: L === 'pt' ? 'Visualização' : 'Visual', state: 'visible', virt: 'viz', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // the last tab varies the inputs and shows how the results answer (js/sweep.js)
   B.meta.sheets.push({ name: SWEEP.name(L), state: 'visible', virt: 'sweep', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // transistor amplifiers: the circuit with the transistor replaced by its model (js/model.js); pushed last so the saved index of the other tabs stays valid
+  if (MODEL.has(id) && !B.meta.sheets.some(x => x.virt === 'model'))
+    B.meta.sheets.push({ name: L === 'pt' ? 'Modelo' : 'Model', state: 'visible', virt: 'model', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
   if (id === 'mirror') for (const sh of B.meta.sheets) {
     const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
@@ -1392,8 +1395,10 @@ async function showCalc(id, s, gridMode) {
   try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x, i]) => x.state === 'visible' && tabShown(B, i));
   { // the circuit tab goes right before the first tab with inputs
-    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep');
+    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep' && x.virt !== 'model');
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
+    const mk = visible.findIndex(([x]) => x.virt === 'model');   // the model right after the circuit
+    if (mk >= 0) { const [v] = visible.splice(mk, 1); visible.splice(visible.findIndex(([x]) => x.virt === 'img') + 1, 0, v); }
     const g = guideOf(B), gk = g ? visible.findIndex(([, i]) => i === g.s) : -1;   // and the guide right before the tab it fills in
     if (gk >= 0) { const [v] = visible.splice(gk, 1); visible.splice(visible.findIndex(([, i]) => i === g.main), 0, v); }
   }
@@ -1878,6 +1883,7 @@ function engVal(B, v, u, d = 3) {
 }
 function fillCirc(B, root) {
   root.querySelectorAll('text[data-cell]').forEach(t => { const [s, r, c] = t.dataset.cell.split(':').map(Number); const v = B.v(XL.cid(s, r, c)); t.textContent = engVal(B, t.dataset.neg && typeof v === 'number' ? -v : v, t.dataset.u); });
+  root.querySelectorAll('text[data-fx]').forEach(t => { t.textContent = MODEL.val(B, t.dataset.fx, t.dataset.u); });
   root.querySelectorAll('svg[data-net]').forEach(sv => {
     let op = null;
     const fg = sv.closest('figure'), noRL = !!(fg && fg.classList.contains('norl')), noS = !!(fg && fg.classList.contains('nosrc'));
@@ -1888,7 +1894,7 @@ function fillCirc(B, root) {
     });
     sv.querySelectorAll('[data-fq]').forEach(t => { if (op) t.textContent = engVal(B, op.f, 'Hz'); });
     const fig = sv.closest('figure');
-    if (fig) { let box = fig.nextElementSibling; if (!box || !box.classList.contains('qpn')) { box = document.createElement('div'); box.className = 'qpn'; fig.after(box); } box.innerHTML = qpnHtml(B, sv.dataset.net, op, LS.get('pnp', false)); if (!box.innerHTML) box.remove(); }
+    if (fig && !sv.dataset.noq) { let box = fig.nextElementSibling; if (!box || !box.classList.contains('qpn')) { box = document.createElement('div'); box.className = 'qpn'; fig.after(box); } box.innerHTML = qpnHtml(B, sv.dataset.net, op, LS.get('pnp', false)); if (!box.innerHTML) box.remove(); }
   });
 }
 // ---- a well-known transistor whose ratings cover the drawn amplifier: [part, package, V max, I max, P max (W), needs a heatsink]
@@ -2029,12 +2035,12 @@ function cSolve(A, z) {
   return x.every(v => isFinite(v[0]) && isFinite(v[1])) ? x : null;
 }
 function circOp(B, net) {
-  const g = rc => { const v = B.v(XL.cid(2, rc[0], rc[1])); return typeof v === 'number' && isFinite(v) ? v : NaN; };
+  const g = rc => { if (typeof rc === 'string') return MODEL.fx(B, rc); const v = B.v(XL.cid(2, rc[0], rc[1])); return typeof v === 'number' && isFinite(v) ? v : NaN; };
   const nodes = {}; let nn = 0;
   const ni = n => n === '0' ? -1 : n in nodes ? nodes[n] : (nodes[n] = nn++);
   const E = net.e.map(x => ({ ...x, ix: x.n.map(ni), val: x.v ? g(x.v) : NaN, P: Object.fromEntries(Object.entries(x.p || {}).map(([k, rc]) => [k, g(rc)])) }));
   const fmin = g(net.f), f = Math.max(1000, isFinite(fmin) ? 10 * fmin : 0), w = 2 * Math.PI * f;
-  const res = {};
+  const res = {}, mod = [];
   const put = (k, ac, v, i) => { (res[k] || (res[k] = {}))[ac ? 'ac' : 'dc'] = { v, i }; };
   for (const ac of [false, true]) {
     let nb = 0;
@@ -2075,6 +2081,8 @@ function circOp(B, net) {
         if (ac) i = mag([P.gm * vin[0] + vo[0] / P.ro, P.gm * vin[1] + vo[1] / P.ro]);
         else i = x.t === 'M' ? P.id : x.dc === 'beta' ? Math.abs(P.beta * X[x.br][0]) : P.ic;
         put(x.k, ac, mag(vo), i);
+        // the parts of the small-signal model, signed against v_be (v_gs): its two currents add up to the collector's
+        if (ac) { const m = mag(vin) || 1, re = p => (p[0] * vin[0] + p[1] * vin[1]) / m, vbe = mag(vin), vce = re(vo); mod.push([x.k, { be: { v: vbe, i: P.rpi ? vbe / P.rpi : 0 }, dep: { v: vbe, i: P.gm * vbe }, ro: { v: vce, i: vce / P.ro }, c: { v: vce, i: P.gm * vbe + vce / P.ro } }]); }
       }
     }
     // round-off residue (an AC-grounded node shows "0,0001 pV"): zero below a billionth of the largest value
@@ -2084,6 +2092,7 @@ function circOp(B, net) {
   }
   // average power: V·I in DC (what the supply delivers, for Vcc); a resistor also heats with the AC peak values, Vp·Ip / 2
   for (const x of E) { const r = res[x.k], d = r && r.dc; if (!d) continue; d.p = x.t === 'C' || x.t === 'S' ? 0 : d.v * d.i + (x.t === 'R' && r.ac ? r.ac.v * r.ac.i / 2 : 0); }
+  for (const [k, o] of mod) for (const q in o) res[k + '.' + q] = { ac: o[q] };
   return { f, res };
 }
 function bindImages(body) {
@@ -2158,6 +2167,12 @@ function renderSheet() {
     return;
   }
   if (B.meta.sheets[s].virt === 'img') { $('#keys').hidden = true; body.innerHTML = renderImages(B); bindImages(body); refreshDev(B); return; }
+  if (B.meta.sheets[s].virt === 'model') {
+    $('#keys').hidden = true;
+    if (window.CIRC) { body.innerHTML = MODEL.html(B); bindImages(body); }
+    else { body.innerHTML = ''; loadCirc().then(() => { if (calc && calc.B === B && calc.s === s && document.contains(body)) renderSheet(); }, () => {}); }
+    refreshDev(B); return;
+  }
   if (B.meta.sheets[s].virt === 'sweep') { $('#keys').hidden = true; SWEEP.render(B, body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
@@ -3097,8 +3112,8 @@ ${div.querySelector('b.iv') ? `<p class="legend">${esc(T('repLegend'))}</p>` : '
 <div class="reopen"><h2>${esc(T('repReopen'))}</h2><p>${esc(T('repReopenTxt'))}</p><a class="rc" href="${REP_URL + toolCode(it, name)}">&nbsp;</a></div>
 </body></html>`;
 }
-function reportCirc(B) {
-  const div = document.createElement('div'); div.innerHTML = renderImages(B);
+function reportCirc(B, model) {
+  const div = document.createElement('div'); div.innerHTML = model ? MODEL.html(B) : renderImages(B);
   fillCirc(B, div);
   div.querySelectorAll('.chev').forEach(e => e.remove());
   return div.innerHTML;
@@ -3135,7 +3150,7 @@ table.t{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4px 0 8px}
 table.t th,table.t td{border:1px solid #dfe3ea;padding:2px 5px;text-align:right}table.t th{background:#f1f4f8}
 table.t td.txt,table.t th:first-child{text-align:left}table.t td.in{background:#FFF6D9}
 tr{break-inside:avoid}
-.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.qpn{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;margin:-4px 0 12px;font-size:8.5pt;break-inside:avoid}.qpn-h{font-weight:700;text-transform:uppercase;color:#6b7480;font-size:7.5pt}.qpn-pn b{font-size:12pt;color:#1F3864;margin-right:6px}.qpn-pn span,.qpn-n{color:#6b7480}.qpn-n{font-size:7.5pt}.qpn-c{border-top:1px solid #d5dbe5;margin-top:4px;padding-top:3px;color:#6b7480;font-size:7.5pt}.circ svg,.circ img{width:100%;height:auto}
+.circ figure{margin:6px 0 12px;text-align:center;break-inside:avoid}.qpn{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;margin:-4px 0 12px;font-size:8.5pt;break-inside:avoid}.mdl{break-inside:avoid;font-size:9pt;margin:0 0 12px}.mdl h5{margin:6px 0 2px;font-size:9.5pt}.mdl .eq{margin:2px 0;text-align:center}.mdl .s{font-size:8.5pt}.mdl .d{color:#2e7d32}.mdl .r{color:#6a3fc1}.mdl ul{margin:6px 0;padding-left:16px}.qpn-h{font-weight:700;text-transform:uppercase;color:#6b7480;font-size:7.5pt}.qpn-pn b{font-size:12pt;color:#1F3864;margin-right:6px}.qpn-pn span,.qpn-n{color:#6b7480}.qpn-n{font-size:7.5pt}.qpn-c{border-top:1px solid #d5dbe5;margin-top:4px;padding-top:3px;color:#6b7480;font-size:7.5pt}.circ svg,.circ img{width:100%;height:auto}
 .circ h4{font-size:10pt;margin:8px 0 2px}
 figure.rch{margin:6px 0 10px;break-inside:avoid;text-align:center}figure.rch img{width:100%;max-width:640px}
 figure.rch figcaption{font-weight:600;font-size:9.5pt}.rleg{font-size:8pt;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center}
@@ -3183,7 +3198,7 @@ function reportHtml(B, name, notes) {
   let body = '';
   for (const s of sheets) {
     const sh = B.meta.sheets[s];
-    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'viz' ? reportViz(B) : sh.virt === 'sweep' ? SWEEP.report(B) : reportSheet(B, s);
+    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'model' ? reportCirc(B, true) : sh.virt === 'viz' ? reportViz(B) : sh.virt === 'sweep' ? SWEEP.report(B) : reportSheet(B, s);
     if (h) body += `<h2>${esc(sh.name)}</h2>${h}`;
   }
   const url = REP_URL + projectCode(B, name);
@@ -3259,6 +3274,7 @@ document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
 const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3');
 if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
+MODEL.init({ LS, engVal, circOp, cell: (B, r, c) => B.v(XL.cid(2, r, c)), num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
 SWEEP.init({ stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
   dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
 PARTS.init({ XL, NUM, LS, icon, esc, mathLab, plainLab, openSheet, afterSheet, toast, refresh, dvOpts, varOf, guideOf, guideUsed, put: guidePut, autoOpt: v => T('autoOpt')(v), get lang() { return lang; }, get calc() { return calc; } });

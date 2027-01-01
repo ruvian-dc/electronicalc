@@ -384,6 +384,15 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 .circ figure.svgf svg { display: block; width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; box-shadow: 0 0 0 1px var(--line); }
 .imgzoom.svgz svg { margin: auto; flex-shrink: 0; width: max(100%, 1150px); height: auto; display: block; }
 :root.dark .kc-fig { --k-ln: #d3dae4; --k-note: #9eaabb; --k-acc: #ffc94d; --k-dim: #8fb0ff; --k-fill: #1e2834; --k-bg: #151b23; --k-m1: #3a4a78; --k-m2: #4f6196; --k-val: #7db4ff; --k-vdc: #ff8a80; --k-idc: #7ee08a; --k-vac: #ffb74d; --k-iac: #b9a2ff; --k-pdc: #ff79b0; --k-grid: #232d3a; --k-pcb: #1c5a3a; --k-pcb2: #6fae8a; }
+/* "Modelo" tab: the currents of the equivalent circuit written out under its drawing */
+.mdl { margin: -4px 4px 22px; font-size: .92em; line-height: 1.5; }
+.mdl h5 { margin: 12px 0 2px; font-size: 1em; }
+.mdl .eq { margin: 3px 0; text-align: center; font-size: 1.08em; overflow-wrap: anywhere; }
+.mdl .eq.s { font-size: .95em; color: var(--mute); }
+.mdl .c { color: #b35300; } .mdl .d { color: #2e7d32; } .mdl .r { color: #6a3fc1; }
+:root.dark .mdl .c { color: #ffc94d; } :root.dark .mdl .d { color: #7ee08a; } :root.dark .mdl .r { color: #b9a2ff; }
+.mdl ul { margin: 10px 0 0; padding-left: 20px; } .mdl li { margin: 5px 0; }
+.mdl sub { line-height: 0; }
 /* NPN ↔ PNP switch above an amplifier drawing */
 .circ .pnpsw { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 22px; margin: 10px 0 -4px; font-size: .86em; color: var(--mute); }
 .circ .pnpsw .swg { display: inline-flex; align-items: center; gap: 8px; }

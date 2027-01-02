@@ -772,3 +772,30 @@ button.pc-r:active { background: var(--chip); }
 .swc2 { margin: 4px 12px 12px; padding: 10px 12px; border-left: 3px solid var(--acc); border-radius: 0 8px 8px 0; background: var(--chip); font-size: 14px; line-height: 1.45; }
 .swc2 > b { color: var(--acc); } .swc2 ul { margin: 4px 0 0; padding: 0; list-style: none; } .swc2 li + li { margin-top: 6px; }
 .swexp .swb { display: flex; gap: 10px; } .swexp .swb .btn { flex: 1; justify-content: center; }
+
+/* ---- video tab: a dark stage in both themes, drawn in js/video.js */
+body.vd-lock { overflow: hidden; }
+.vid { margin: -10px -10px 0; }
+.vd-hold { background: #101826; }
+.vd { display: flex; flex-direction: column; height: 100%; background: #101826; color: #E9EEF5; font-size: 17px; -webkit-user-select: none; user-select: none; }
+.vd.full { position: fixed; inset: 0; z-index: 200; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.vd button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; } .vd svg { fill: currentColor; }
+.vd-hd { display: flex; align-items: center; gap: 10px; padding: 8px 12px 4px 18px; }
+.vd-hd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .vd-hd b i { margin-right: 8px; font-style: normal; color: #FFD54F; } .vd-hd sub, .vd-ch sub, .vd-cap sub { font-size: .72em; line-height: 0; }
+.vd-hd button { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border-radius: 18px; background: #1B273A; font-size: 14px; } .vd-hd svg { width: 18px; height: 18px; }
+.vd-st { flex: 1; position: relative; min-height: 0; } .vd-st canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vd-go { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(16,24,38,.8); } .vd-go[hidden] { display: none; }
+.vd-go button { width: 230px; height: 52px; border-radius: 12px; background: #1B273A; font-weight: 600; } .vd-go button:first-child { background: #FFD54F; color: #1b1b1b; } .vd-go span { color: #9DACBF; font-size: 14px; }
+.vd-cap { display: flex; align-items: center; justify-content: center; height: 6.1em; padding: 4px 18px; line-height: 1.38; text-align: center; } .vd-cap span { max-width: 46em; text-wrap: balance; }
+.vd-tl { display: flex; gap: 3px; padding: 0 14px; touch-action: none; cursor: pointer; } .vd-tl i { position: relative; height: 28px; min-width: 2px; }
+.vd-tl i::before, .vd-tl b { content: ''; position: absolute; left: 0; top: 11px; height: 6px; border-radius: 3px; } .vd-tl i::before { right: 0; background: #2A384D; } .vd-tl b { width: 0; background: #FFD54F; }
+.vd-ct { display: flex; align-items: center; gap: 6px; padding: 2px 10px 10px; } .vd-ct button { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 4px; border-radius: 10px; } .vd-ct svg { width: 24px; height: 24px; }
+.vd-ct button[data-k=play] { background: #FFD54F; color: #1b1b1b; } .vd-ct button[data-k=rate] { font-size: 15px; font-weight: 600; } .vd-ct .dim { color: #9DACBF; }
+.vd-tm { flex: 1; padding-left: 6px; color: #9DACBF; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vd button:focus-visible, .vd-tl:focus-visible { outline: 2px solid #64B5F6; outline-offset: 2px; }
+.vd-ch { max-width: 720px; margin: 0 auto; padding: 10px 14px 24px; } .vd-ch h3 { margin: 16px 2px 6px; font-size: 14px; color: var(--mute); font-weight: 600; }
+.vd-ch button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vd-ch h3 + button { border-radius: 12px 12px 0 0; } .vd-ch button:has(+ h3), .vd-ch button:has(+ p) { border-bottom: 0; border-radius: 0 0 12px 12px; } .vd-ch h3 + button:has(+ h3), .vd-ch h3 + button:has(+ p) { border-radius: 12px; }
+.vd-ch button i { min-width: 2.6em; font-style: normal; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; } .vd-ch button.on { background: var(--chip); font-weight: 600; }
+.vd-ch p { margin: 16px 4px 0; font-size: 14px; color: var(--mute); }
+@media (max-height: 480px) { .vd-hd { display: none; } .vd-cap { height: 3.4em; font-size: 15px; } .vd-ct { padding-bottom: 4px; } .vd-ct button { height: 40px; } .vd-tl i { height: 22px; } .vd-tl i::before, .vd-tl b { top: 8px; } }

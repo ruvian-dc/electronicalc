@@ -169,6 +169,9 @@ async function getBook(id, L) {
   // circuits that amplify: what a sine wave looks like at the output (js/wave.js); after the others for the same reason
   if (WAVE.has(id) && !B.meta.sheets.some(x => x.virt === 'wave'))
     B.meta.sheets.push({ name: WAVE.name(L), state: 'visible', virt: 'wave', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // circuits with an explanation in video (js/video.js and web/video/)
+  if (VIDEO.has(id) && !B.meta.sheets.some(x => x.virt === 'video'))
+    B.meta.sheets.push({ name: VIDEO.name(L), state: 'visible', virt: 'video', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
   if (id === 'mirror') for (const sh of B.meta.sheets) {
     const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
@@ -336,7 +339,7 @@ function restoreScroll(y) {
 function go(h) { scrollMem[location.hash] = window.scrollY; history.pushState({ d: depth() + 1 }, '', h); route(); }
 function replaceRoute(h, dir) { scrollMem[location.hash] = window.scrollY; swipeDir = dir || 0; history.replaceState({ d: depth() }, '', h); route(); }
 function appBack() {
-  if (closeZoom() || SWEEP.cancel()) return true;
+  if (closeZoom() || VIDEO.back() || SWEEP.cancel()) return true;
   if (openSheet.open) { closeSheet(); return true; }
   if (depth() > 0) { history.back(); return true; }
   const h = location.hash.replace(/^#\/?/, '');
@@ -364,6 +367,7 @@ function animate(dir) {
   view.classList.add(dir);
 }
 function route() {
+  VIDEO.stop();
   if (openSheet.open) hideSheet();
   const raw = location.hash.replace(/^#\/?/, '');
   const h = raw.split('/');
@@ -1398,7 +1402,7 @@ async function showCalc(id, s, gridMode) {
   try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x, i]) => x.state === 'visible' && tabShown(B, i));
   { // the circuit tab goes right before the first tab with inputs
-    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep' && x.virt !== 'model' && x.virt !== 'wave');
+    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep' && x.virt !== 'model' && x.virt !== 'wave' && x.virt !== 'video');
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
     const mk = visible.findIndex(([x]) => x.virt === 'model');   // the model right after the circuit
     if (mk >= 0) { const [v] = visible.splice(mk, 1); visible.splice(visible.findIndex(([x]) => x.virt === 'img') + 1, 0, v); }
@@ -1407,6 +1411,8 @@ async function showCalc(id, s, gridMode) {
       const [v] = visible.splice(wk, 1), f = k => visible.findIndex(([x]) => x.virt === k), at = Math.max(f('model'), f('img'));
       visible.splice((at >= 0 ? at : visible.findIndex(([x]) => x.cells.some(c => c[5] === 1))) + 1, 0, v);
     }
+    const dk = visible.findIndex(([x]) => x.virt === 'video');   // the video after the waveform
+    if (dk >= 0) { const [v] = visible.splice(dk, 1); visible.splice(visible.findIndex(([x]) => x.virt === 'wave') + 1, 0, v); }
     const g = guideOf(B), gk = g ? visible.findIndex(([, i]) => i === g.s) : -1;   // and the guide right before the tab it fills in
     if (gk >= 0) { const [v] = visible.splice(gk, 1); visible.splice(visible.findIndex(([, i]) => i === g.main), 0, v); }
   }
@@ -1496,7 +1502,7 @@ function switchSheet(dir) {
   document.addEventListener('touchstart', e => {
     const x = e.target; bg = x === root || x === document.body || x === view || x.id === 'sheetbody';
     const wide = !bg && x.closest('.tblw,.gridw');   // a table wider than the screen scrolls sideways itself
-    ok = !!calc && e.touches.length === 1 && (bg || view.contains(x)) && !x.closest('.chart,input,select,textarea') && !(wide && wide.scrollWidth > wide.clientWidth + 1);
+    ok = !!calc && e.touches.length === 1 && (bg || view.contains(x)) && !x.closest('.chart,input,select,textarea,.vd-tl,.vd.full') && !(wide && wide.scrollWidth > wide.clientWidth + 1);
     if (!ok) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
   }, { passive: true });
   document.addEventListener('touchcancel', () => { ok = false; }, { passive: true });
@@ -2183,6 +2189,7 @@ function renderSheet() {
   }
   if (B.meta.sheets[s].virt === 'wave') { $('#keys').hidden = true; WAVE.render(B, body); refreshDev(B); return; }
   if (B.meta.sheets[s].virt === 'sweep') { $('#keys').hidden = true; SWEEP.render(B, body); refreshDev(B); return; }
+  if (B.meta.sheets[s].virt === 'video') { $('#keys').hidden = true; VIDEO.render(B, body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
   if ((guideOf(B) || {}).s === s) $('#keys').hidden = true; else renderKeys(B, blocks);   // the results of the current design would pass for the answer to the questions
@@ -3199,7 +3206,7 @@ math{font-size:1em}`;
 function reportHtml(B, name, notes) {
   const it = itemOf(B.id);
   const now = new Date().toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'long', timeStyle: 'short' });
-  const sheets = (calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible' && tabShown(B, i))).filter(i => (guideOf(B) || {}).s !== i || guideUsed(B));
+  const sheets = (calc && calc.B === B && calc.vi ? calc.vi : B.meta.sheets.map((x, i) => i).filter(i => B.meta.sheets[i].state === 'visible' && tabShown(B, i))).filter(i => B.meta.sheets[i].virt !== 'video' && ((guideOf(B) || {}).s !== i || guideUsed(B)));
   // what needs attention, on every tab
   const st = [];
   for (const s of sheets) {
@@ -3294,6 +3301,7 @@ if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
 MODEL.init({ LS, engVal, circOp, cell: (B, r, c) => B.v(XL.cid(2, r, c)), num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
 WAVE.init({ LS, NUM, engVal, esc, toast, num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
+VIDEO.init({ LS, toast, loadScript, alive: (B, body) => !!calc && calc.B === B && document.contains(body) && (B.meta.sheets[calc.s] || {}).virt === 'video' });
 SWEEP.init({ printSweep, nameOf: B => itemOf(B.id)[lang], stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, sheetOpen: () => !!openSheet.open, srcOf: B => regs[B.key], analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
   dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
 PARTS.init({ XL, NUM, LS, icon, esc, mathLab, plainLab, openSheet, afterSheet, toast, refresh, dvOpts, varOf, guideOf, guideUsed, put: guidePut, autoOpt: v => T('autoOpt')(v), get lang() { return lang; }, get calc() { return calc; } });

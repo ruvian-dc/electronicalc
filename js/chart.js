@@ -43,6 +43,8 @@ function eng(v, dec) {
 
 let reading = null;   // the chart whose reading is on screen
 document.addEventListener('pointerdown', e => { if (reading && !reading.el.contains(e.target)) reading.clear(); }, { passive: true });
+// a line with many points, in the order of the axis
+const long = s => { if (s.long === undefined) s.long = !s.noline && s.pts.length > 60 && s.pts.every((p, k) => typeof p[0] === 'number' && (!k || p[0] >= s.pts[k - 1][0])); return s.long; };
 class Chart {
   constructor(el, spec, opts) {
     this.el = el; this.spec = spec; this.opts = opts || {};
@@ -83,7 +85,7 @@ class Chart {
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.clear(); });
   }
-  clear() { const box = this.el.closest('.sec'); if (box) box.classList.remove('reading'); this.cross = null; this.tip.style.display = 'none'; if (reading === this) reading = null; if (this.cv.isConnected) this.draw(); }
+  clear() { this.over = null; const box = this.el.closest('.sec'); if (box) box.classList.remove('reading'); this.cross = null; this.tip.style.display = 'none'; if (reading === this) reading = null; if (this.cv.isConnected) this.draw(); }
   setData(data) { this.data = data; this.cross = null; this.tip.style.display = 'none'; this.cv.style.touchAction = data.kind === 'hbar' ? '' : 'pan-y'; this.buildLegend(); this.draw(); }
   loc(s) { return this.data && this.data.dec === ',' ? String(s).replace('.', ',') : String(s); }
   buildLegend() {
@@ -227,24 +229,32 @@ class Chart {
         g.fill(); g.stroke();
       }
     });
-    // crosshair
-    if (this.cross) {
-      const { x, hits, xlab } = this.cross, card = css.getPropertyValue('--card').trim() || '#fff';
-      if (isBar) { const bw = pw / (sx.hi - sx.lo); g.fillStyle = fg; g.globalAlpha = 0.09; g.fillRect(x - bw / 2, padT, bw, ph); g.globalAlpha = 1; }
-      else {
-        g.strokeStyle = fg; g.lineWidth = 1.5; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke();
-        // with few curves, a line from each point to its axis
-        g.lineWidth = 1; g.setLineDash([4, 3]); if (hits.length <= 3) for (const h of hits) { g.strokeStyle = '#' + h.s.color; g.beginPath(); g.moveTo(h.px, h.py); g.lineTo(h.s.y2 ? padL + pw : padL, h.py); g.stroke(); }
-        g.setLineDash([]); g.globalAlpha = 1;
-        for (const h of hits) if (h.py >= padT - 1 && h.py <= padT + ph + 1) {
-          g.fillStyle = '#' + h.s.color; g.globalAlpha = 0.28; g.beginPath(); g.arc(h.px, h.py, 13, 0, 7); g.fill(); g.globalAlpha = 1;
-          g.beginPath(); g.arc(h.px, h.py, 7, 0, 7); g.fill(); g.strokeStyle = card; g.lineWidth = 2.5; g.stroke();
+    // the reading is drawn over the curves; with many points the finished drawing is kept, so the finger does not redraw them all
+    const cross = () => {
+      if (this.cross) {
+        const { x, hits, xlab } = this.cross, card = css.getPropertyValue('--card').trim() || '#fff';
+        if (isBar) { const bw = pw / (sx.hi - sx.lo); g.fillStyle = fg; g.globalAlpha = 0.09; g.fillRect(x - bw / 2, padT, bw, ph); g.globalAlpha = 1; }
+        else {
+          g.strokeStyle = fg; g.lineWidth = 1.5; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke();
+          // with few curves, a line from each point to its axis
+          g.lineWidth = 1; g.setLineDash([4, 3]); if (hits.length <= 3) for (const h of hits) { g.strokeStyle = '#' + h.s.color; g.beginPath(); g.moveTo(h.px, h.py); g.lineTo(h.s.y2 ? padL + pw : padL, h.py); g.stroke(); }
+          g.setLineDash([]); g.globalAlpha = 1;
+          for (const h of hits) if (h.py >= padT - 1 && h.py <= padT + ph + 1) {
+            g.fillStyle = '#' + h.s.color; g.globalAlpha = 0.28; g.beginPath(); g.arc(h.px, h.py, 13, 0, 7); g.fill(); g.globalAlpha = 1;
+            g.beginPath(); g.arc(h.px, h.py, 7, 0, 7); g.fill(); g.strokeStyle = card; g.lineWidth = 2.5; g.stroke();
+          }
         }
+        // the x value on the axis itself
+        g.font = '700 12px system-ui, sans-serif'; const w = g.measureText(xlab).width + 12, bx = Math.max(0, Math.min(W - w, x - w / 2));
+        g.fillStyle = fg; g.fillRect(bx, padT + ph + 2, w, 18); g.fillStyle = card; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(xlab, bx + w / 2, padT + ph + 11.5);
       }
-      // the x value on the axis itself
-      g.font = '700 12px system-ui, sans-serif'; const w = g.measureText(xlab).width + 12, bx = Math.max(0, Math.min(W - w, x - w / 2));
-      g.fillStyle = fg; g.fillRect(bx, padT + ph + 2, w, 18); g.fillStyle = card; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(xlab, bx + w / 2, padT + ph + 11.5);
+    };
+    this.over = null;
+    if (this.cross && vis.reduce((a, s) => a + s.pts.length, 0) > 5000) {
+      const b = document.createElement('canvas'); b.width = this.cv.width; b.height = this.cv.height; b.getContext('2d').drawImage(this.cv, 0, 0);
+      this.over = () => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, b.width, b.height); g.drawImage(b, 0, 0); g.restore(); cross(); };
     }
+    cross();
   }
   drawH() {
     const d = this.data, dpr = window.devicePixelRatio || 1;
@@ -309,14 +319,20 @@ class Chart {
       if (this.hidden.has(i)) return;
       const yf = s.y2 ? geo.Y2 : geo.Y;
       let best = null, bd = Infinity;
-      s.pts.forEach((p, k) => {
+      const see = (p, k) => {
         const xv = (this.data.kind === 'bar') ? k : (this.data.categorical ? p[2] : p[0]);
         if (p[1] === null || xv === null || !isFinite(p[1])) return;
         const x = geo.X(xv), y = yf(p[1]);
         if (!isFinite(x) || !isFinite(y) || x < geo.padL - 1 || x > geo.padL + geo.pw + 1) return;
         const dd = Math.abs(x - px) + (s.noline ? 0.2 * Math.abs(y - py) : 0);   // loose points one above the other: the height decides
         if (dd < bd) { bd = dd; best = [p, x, y, k]; }
-      });
+        return true;
+      };
+      // a long curve is searched by halves: the nearest point on each side of the finger
+      if (long(s) && this.data.kind === 'xy' && !this.data.categorical && !(this.data.xaxis && this.data.xaxis.rev)) {
+        let a = 0, b = s.pts.length; while (a < b) { const m = (a + b) >> 1; if (geo.X(s.pts[m][0]) < px) a = m + 1; else b = m; }
+        for (let k = a - 1; k >= 0 && !see(s.pts[k], k); k--); for (let k = a; k < s.pts.length && !see(s.pts[k], k); k++);
+      } else s.pts.forEach(see);
       if (best) near.push({ s, p: best[0], px: best[1], py: best[2], k: best[3], d: bd });
     });
     if (!near.length) return;
@@ -330,7 +346,7 @@ class Chart {
     const xlab = this.data.kind === 'bar' || this.data.categorical ? (this.data.cats[main.k] ?? '') : eng(main.p[0], 5);
     const lab = this.loc(xlab);
     this.cross = { x: main.px, hits, key, xlab: lab.length > 22 ? lab.slice(0, 21) + '…' : lab };
-    this.draw();
+    if (this.over) this.over(); else this.draw();
     const ttl = this.data.xaxis && this.data.xaxis.title ? this.data.xaxis.title : '';
     this.tip.innerHTML = `<b>${ttl ? escapeHtml(ttl) + ': ' : ''}${escapeHtml(lab)}</b>` + hits.map(h => `<div><i style="background:#${h.s.color}"></i>${escapeHtml(h.s.name || '')}: <b>${this.loc(eng(h.p[1], 5))}</b></div>`).join('') + (more ? `<div>+ ${more}</div>` : '');
     this.tip.style.display = 'block';

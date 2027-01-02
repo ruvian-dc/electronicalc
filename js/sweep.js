@@ -25,6 +25,7 @@ const TX = {
     phS: 'Está demorando. Lembre-se de ligar o Processamento aprimorado do celular.', phSE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o Processamento aprimorado do celular.`, phH: 'Fica em Bateria › Mais configurações da bateria. Alguns modelos não têm essa opção.',
     poS: 'Está demorando. Lembre-se de ligar o modo de alto desempenho do celular, se ele tiver.', poSE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o modo de alto desempenho do celular, se ele tiver.`, phOpen: 'Abrir ajustes de bateria', phOk: 'Já está ligado', cores: n => `${n} núcleos`,
     mem: 'Memória para a varredura', memU: (a, b) => `Esta varredura usa cerca de ${a} MB de ${b} MB.`, memT: (a, b) => ` Para caber, o eixo X passa de ${a} para ${b} pontos.`, memN: 'Os valores são uma estimativa.',
+    noLeg: n => `${n} curvas: a lista com o nome de cada uma está na exportação para o Excel.`,
     lim: 'Limite da varredura', lv: ['Normal', 'Ampliado', 'Máximo', 'Ajuste fino'], limH: (k, m, c, n) => `Até ${k} pontos no eixo X, ${m} valores por parâmetro e ${c} curvas por gráfico.` + (n ? ' Usa mais memória e pode demorar. Aumente os pontos ou as curvas nos campos acima. Se o aparelho não aguentar, a última varredura que deu certo volta sozinha.' : ''),
     ld: 'Calculando a varredura', ldP: (a, b) => `${a} de ${b} cálculos`, ldT: s => s < 60 ? `faltam cerca de ${s} s` : `faltam cerca de ${Math.round(s / 60)} min`, ldD: 'Montando os gráficos…',
     back: n => `A varredura maior não coube na memória. Voltei para a anterior, que tinha dado certo (${n} cálculos).`, backD: n => `A última varredura não chegou ao fim: o app foi fechado ou ficou sem memória. Voltei para a anterior, que tinha dado certo (${n} cálculos).`, noMem: 'Esta varredura não coube na memória. Diminua os pontos ou as curvas.', retry: 'Tentar de novo', prev: 'Voltar à anterior',
@@ -52,6 +53,7 @@ const TX = {
     phS: "This is taking a while. Remember to turn on the phone's Enhanced processing.", phSE: s => `This sweep took ${s} s. Remember to turn on the phone's Enhanced processing.`, phH: 'It is under Battery › More battery settings. Some models do not have this option.',
     poS: "This is taking a while. Remember to turn on the phone's high performance mode, if it has one.", poSE: s => `This sweep took ${s} s. Remember to turn on the phone's high performance mode, if it has one.`, phOpen: 'Open battery settings', phOk: 'Already on', cores: n => `${n} cores`,
     mem: 'Memory for the sweep', memU: (a, b) => `This sweep uses about ${a} MB of ${b} MB.`, memT: (a, b) => ` To fit, the X axis goes from ${a} to ${b} points.`, memN: 'The values are an estimate.',
+    noLeg: n => `${n} curves: the list with the name of each one is in the Excel export.`,
     lim: 'Sweep limit', lv: ['Normal', 'Extended', 'Maximum', 'Fine tuning'], limH: (k, m, c, n) => `Up to ${k} points on the X axis, ${m} values per parameter and ${c} curves per chart.` + (n ? ' Uses more memory and may take longer. Raise the points or the curves in the fields above. If the device cannot handle it, the last sweep that worked comes back by itself.' : ''),
     ld: 'Calculating the sweep', ldP: (a, b) => `${a} of ${b} calculations`, ldT: s => s < 60 ? `about ${s} s left` : `about ${Math.round(s / 60)} min left`, ldD: 'Building the charts…',
     back: n => `The larger sweep did not fit in memory. I went back to the previous one, which had worked (${n} calculations).`, backD: n => `The last sweep did not finish: the app was closed or ran out of memory. I went back to the previous one, which had worked (${n} calculations).`, noMem: 'This sweep did not fit in memory. Lower the number of points or curves.', retry: 'Try again', prev: 'Back to the previous one',
@@ -62,7 +64,7 @@ const TX = {
 const t = () => TX[A.lang()];
 const COL = ['4472C4', 'ED7D31', '70AD47', 'E0B000', '9E6BD0', 'E0518A', '2BA7A7', '8C8C8C', 'A0662B', '5B9BD5', 'C0392B', '6B8E23'], MAXV = COL.length;
 // the limits the user can choose: points on the X axis, values of one parameter, curves of one chart (a power of two)
-const LV = [{ k: 201, m: MAXV, c: 64 }, { k: 1001, m: 24, c: 128 }, { k: 5001, m: 48, c: 256 }, { k: 20001, m: 64, c: 256 }], lvl = C => LV[C.lv] || LV[0];
+const LV = [{ k: 201, m: MAXV, c: 64 }, { k: 1001, m: 24, c: 128 }, { k: 5001, m: 1000, c: 1000 }, { k: 20001, m: 1000, c: 1000 }], lvl = C => LV[C.lv] || LV[0];
 // ---- fine tuning: the memory the user gives to the sweep, in MB. Chrome and the Android app tell the limit of the page
 const memMax = () => { const m = performance.memory, d = navigator.deviceMemory; return Math.round(Math.max(100, Math.min(2000, m && m.jsHeapSizeLimit ? 0.7 * m.jsHeapSizeLimit / 1048576 : d ? 128 * d : 500)) / 10) * 10; };
 const memOf = C => Math.max(10, Math.min(memMax(), num(C.mem) ? C.mem : Math.min(150, memMax())));
@@ -75,14 +77,14 @@ function need(B, C) {
 }
 const BPP = 70, fewer = (k, f) => f < 1 ? Math.max(Math.min(k, 11), Math.floor(k * f)) : k;
 // a parameter with more values than the palette goes through the colour wheel, from blue to red
-const hue = (h, n) => { if (n <= MAXV) return COL[h]; const H = 225 - 225 * h / (n - 1), L = H > 40 && H < 190 ? 0.4 : 0.52, f = k => { const q = (k + H / 30) % 12; return Math.round(255 * (L - 0.75 * Math.min(L, 1 - L) * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, '0'); }; return f(0) + f(8) + f(4); };
+const hue = (h, n) => { if (n <= MAXV) return COL[h]; const H = 225 - 225 * h / (n - 1), L = (H > 40 && H < 190 ? 0.4 : 0.52) + (n > 256 ? (h % 4 - 1.5) * 0.03 : 0), f = k => { const q = (k + H / 30) % 12; return Math.round(255 * (L - 0.75 * Math.min(L, 1 - L) * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, '0'); }; return f(0) + f(8) + f(4); };
 const big = n => String(n).replace(/\B(?=(\d{3})+$)/g, A.lang() === 'pt' ? '.' : ',');   // 1.280.256
 // smallest and largest of a long list (Math.max(...list) fails with hundreds of thousands of values)
 const ends = l => { let a = Infinity, b = -Infinity; for (const v of l) { if (v < a) a = v; if (v > b) b = v; } return [a, b]; };
 // many combinations: every curve has its own colour. The hue jumps by the golden angle, so that neighbours never look alike, in three
 // tones (OKLCH) that can be read on the dark screen and on paper; the same combination has the same colour in every chart
 const many = j => {
-  const L = [0.66, 0.76, 0.56][j % 3], H = (j * 137.508 + 255) % 360 * Math.PI / 180;
+  const L = [0.66, 0.76, 0.56][j % 3] + (j >> 8) * 0.012, H = (j * 137.508 + 255) % 360 * Math.PI / 180;
   for (let C = 0.17; ; C -= 0.01) {
     const a = C * Math.cos(H), b = C * Math.sin(H), l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, q = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
     const v = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q];
@@ -230,7 +232,7 @@ function evalAt(B, sets, outs, prs, ser, chk) {
 // the jobs of a sweep: one group of charts for each parameter on the X axis
 // f < 1 thins the points (the report has a time limit)
 function plan(B, C, f = 1) {
-  const MAXC = lvl(C).c, bits = Math.log2(MAXC), live = C.par.filter(p => p.o.k === 'list' ? true : p.a !== p.b && num(p.a) && num(p.b)), G = [];
+  const MAXC = lvl(C).c, bits = Math.floor(Math.log2(MAXC)), live = C.par.filter(p => p.o.k === 'list' ? true : p.a !== p.b && num(p.a) && num(p.b)), G = [];
   if (!live.length || !C.out.length) return null; f = Math.min(f, need(B, C).f);
   const xs = C.mode === 'one' ? live : live.slice(0, 1);
   for (const p of xs) {
@@ -243,11 +245,11 @@ function plan(B, C, f = 1) {
     }
     // more than 6 parameters with two values each (7 or 8 with a higher limit): the first ones are combined and the others follow a balanced pattern
     const cut = prod() > MAXC, two = V.map((_, k) => k).filter(k => V[k][1].length > 1), odd = x => { let r = 0; for (; x; x >>= 1) r ^= x & 1; return r; }, extra = [63, 7, 56, 25, 42, 52, 11, 22, 45, 38, 19];
-    const idx = Array.from({ length: Math.min(prod(), MAXC) }, (_, i) => {
-      if (cut) return V.map((_, k) => { const z = two.indexOf(k); return z < 0 ? 0 : z < bits ? i >> (bits - 1 - z) & 1 : odd(i & (extra[(z - bits) % extra.length] | (z & 1 && bits > 6 ? 64 : 0) | (z & 2 && bits > 7 ? 128 : 0))); });
+    const idx = Array.from({ length: cut ? 2 ** bits : prod() }, (_, i) => {
+      if (cut) return V.map((_, k) => { const z = two.indexOf(k); return z < 0 ? 0 : z < bits ? i >> (bits - 1 - z) & 1 : odd(i & (extra[(z - bits) % extra.length] | (z & 1 && bits > 6 ? 64 : 0) | (z & 2 && bits > 7 ? 128 : 0) | (z & 1 && bits > 8 ? 256 : 0))); });
       const c = []; for (let k = V.length - 1; k >= 0; k--) { const m = V[k][1].length; c.unshift(i % m); i = Math.floor(i / m); } return c;
     }), fam = idx.map(c => c.map((j, k) => [V[k][0], V[k][1][j]]));
-    G.push({ max: MAXC, p, x: points(B, p, fewer(p.k, f)), n, fam, idx, cut, len: V.map(v => v[1].length) });
+    G.push({ max: cut ? 2 ** bits : MAXC, p, x: points(B, p, fewer(p.k, f)), n, fam, idx, cut, len: V.map(v => v[1].length) });
   }
   const ids = new Set(C.par.map(p => p.o.id)), prs = C.redo ? pairsOf(B).filter(q => !ids.has(q.inp.id) && B.consts.get(q.inp.id) > 0) : null;
   // checks that the design passes today: a point where one of them fails is reported
@@ -738,7 +740,7 @@ function repTable(T) {
 function img(d) {
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px'; document.body.appendChild(host);
   try {
-    const ch = new XChart.Chart(host, null, { height: 300 }); ch.setData(d); const l = d.series.filter(s => s.name).map(s => `<span><i style="background:#${s.color}"></i>${A.esc(s.name)}</span>`).join('');
+    const ch = new XChart.Chart(host, null, { height: 300 }); ch.setData(d); const N = d.series.filter(s => s.name), l = N.length > 257 ? `<span>${A.esc(t().noLeg(big(N.length - 1)))}</span>` : N.map(s => `<span><i style="background:#${s.color}"></i>${A.esc(s.name)}</span>`).join('');
     return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
   } finally { host.remove(); }
 }

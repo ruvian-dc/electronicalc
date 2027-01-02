@@ -20,8 +20,10 @@ const TX = {
     bad: (n, m, r, l) => `O circuito não passa nas verificações em ${n} de ${m} pontos${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} em ${a})` : ` (${l} de ${a} a ${b})`, more: n => ` e mais ${n}`,
     flat: 'Não muda nesta varredura.', gap: (n, m) => n === m ? 'Sem resultado em nenhum ponto desta faixa.' : `Sem resultado em ${n} de ${m} pontos: o cálculo não fecha com esses valores.`,
     many: (n, m, l, cut) => `Seriam ${n} curvas por gráfico, e o limite é ${m}. Para caber, cada parâmetro usa menos valores, sempre do início ao fim da faixa: ${l}.` + (cut ? ` Mesmo assim sobram combinações: aparecem ${m}, distribuídas entre todas.` : ''), same0: l => `Este resultado não muda com: ${l}. As curvas que coincidem aparecem uma vez só.`, same1: (n, m) => `Das ${n} curvas, só ${m} são diferentes: as que coincidem aparecem uma vez, com o nome da primeira.`, weak: l => `Quase não muda com: ${l}. As curvas ficam praticamente juntas; toque no gráfico para ler cada uma.`, noTab: 'São curvas demais para a tabela caber no relatório: use “Exportar dados” → Excel na aba Varreduras.',
-    fast: 'Processamento aprimorado', off: 'Desligado', on: 'Ligado', fastH: n => `Calcula em ${n} núcleos do aparelho ao mesmo tempo: fica mais rápido nas varreduras grandes, mas gasta mais bateria e memória.`,
-    slow: 'Está demorando. Ligue o processamento aprimorado para usar mais núcleos do aparelho.', slowE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o processamento aprimorado: ele usa mais núcleos do aparelho e calcula mais rápido.`, turnOn: 'Ligar agora', noFast: 'Este aparelho não aceitou o processamento aprimorado. O cálculo seguiu do modo normal.', cores: n => `${n} núcleos`,
+    fast: 'Usar vários núcleos', off: 'Desligado', on: 'Ligado', fastH: n => `Calcula em ${n} núcleos do aparelho ao mesmo tempo: fica mais rápido nas varreduras grandes, mas gasta mais bateria e memória.`,
+    slow: 'Está demorando. Use vários núcleos do aparelho para calcular mais rápido.', slowE: s => `Esta varredura levou ${s} s. Com vários núcleos do aparelho ela fica mais rápida.`, turnOn: 'Usar vários núcleos', noFast: 'Este aparelho não aceitou usar vários núcleos. O cálculo seguiu do modo normal.',
+    phS: 'Está demorando. Lembre-se de ligar o Processamento aprimorado do celular.', phSE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o Processamento aprimorado do celular.`, phH: 'Fica em Bateria › Mais configurações da bateria. Alguns modelos não têm essa opção.',
+    poS: 'Está demorando. Lembre-se de ligar o modo de alto desempenho do celular, se ele tiver.', poSE: s => `Esta varredura levou ${s} s. Lembre-se de ligar o modo de alto desempenho do celular, se ele tiver.`, phOpen: 'Abrir ajustes de bateria', phOk: 'Já está ligado', cores: n => `${n} núcleos`,
     mem: 'Memória para a varredura', memU: (a, b) => `Esta varredura usa cerca de ${a} MB de ${b} MB.`, memT: (a, b) => ` Para caber, o eixo X passa de ${a} para ${b} pontos.`, memN: 'Os valores são uma estimativa.',
     lim: 'Limite da varredura', lv: ['Normal', 'Ampliado', 'Máximo', 'Ajuste fino'], limH: (k, m, c, n) => `Até ${k} pontos no eixo X, ${m} valores por parâmetro e ${c} curvas por gráfico.` + (n ? ' Usa mais memória e pode demorar. Aumente os pontos ou as curvas nos campos acima. Se o aparelho não aguentar, a última varredura que deu certo volta sozinha.' : ''),
     ld: 'Calculando a varredura', ldP: (a, b) => `${a} de ${b} cálculos`, ldT: s => s < 60 ? `faltam cerca de ${s} s` : `faltam cerca de ${Math.round(s / 60)} min`, ldD: 'Montando os gráficos…',
@@ -45,8 +47,10 @@ const TX = {
     bad: (n, m, r, l) => `The circuit does not pass the checks at ${n} of ${m} points${r}: ${l}.`, rng: (l, a, b) => a === b ? ` (${l} at ${a})` : ` (${l} from ${a} to ${b})`, more: n => ` and ${n} more`,
     flat: 'Does not change in this sweep.', gap: (n, m) => n === m ? 'No result at any point of this range.' : `No result at ${n} of ${m} points: the calculation has no solution with those values.`,
     many: (n, m, l, cut) => `That would be ${n} curves per chart, and the limit is ${m}. To fit, each parameter uses fewer values, always from the start to the end of its range: ${l}.` + (cut ? ` There are still too many combinations: ${m} are shown, spread among all of them.` : ''), same0: l => `This result does not change with: ${l}. Curves that coincide are shown only once.`, same1: (n, m) => `Of the ${n} curves, only ${m} are different: the ones that coincide are shown once, with the name of the first.`, weak: l => `It hardly changes with: ${l}. The curves are practically together; touch the chart to read each one.`, noTab: 'There are too many curves for the table to fit in the report: use “Export data” → Excel in the Sweeps tab.',
-    fast: 'Enhanced processing', off: 'Off', on: 'On', fastH: n => `Calculates on ${n} cores of the device at the same time: large sweeps finish sooner, but it uses more battery and memory.`,
-    slow: 'This is taking a while. Turn on enhanced processing to use more cores of the device.', slowE: s => `This sweep took ${s} s. Remember to turn on enhanced processing: it uses more cores of the device and calculates faster.`, turnOn: 'Turn on now', noFast: 'This device did not accept enhanced processing. The calculation went on in the normal way.', cores: n => `${n} cores`,
+    fast: 'Use several cores', off: 'Off', on: 'On', fastH: n => `Calculates on ${n} cores of the device at the same time: large sweeps finish sooner, but it uses more battery and memory.`,
+    slow: 'This is taking a while. Use several cores of the device to calculate faster.', slowE: s => `This sweep took ${s} s. With several cores of the device it finishes sooner.`, turnOn: 'Use several cores', noFast: 'This device did not accept using several cores. The calculation went on in the normal way.',
+    phS: "This is taking a while. Remember to turn on the phone's Enhanced processing.", phSE: s => `This sweep took ${s} s. Remember to turn on the phone's Enhanced processing.`, phH: 'It is under Battery › More battery settings. Some models do not have this option.',
+    poS: "This is taking a while. Remember to turn on the phone's high performance mode, if it has one.", poSE: s => `This sweep took ${s} s. Remember to turn on the phone's high performance mode, if it has one.`, phOpen: 'Open battery settings', phOk: 'Already on', cores: n => `${n} cores`,
     mem: 'Memory for the sweep', memU: (a, b) => `This sweep uses about ${a} MB of ${b} MB.`, memT: (a, b) => ` To fit, the X axis goes from ${a} to ${b} points.`, memN: 'The values are an estimate.',
     lim: 'Sweep limit', lv: ['Normal', 'Extended', 'Maximum', 'Fine tuning'], limH: (k, m, c, n) => `Up to ${k} points on the X axis, ${m} values per parameter and ${c} curves per chart.` + (n ? ' Uses more memory and may take longer. Raise the points or the curves in the fields above. If the device cannot handle it, the last sweep that worked comes back by itself.' : ''),
     ld: 'Calculating the sweep', ldP: (a, b) => `${a} of ${b} calculations`, ldT: s => s < 60 ? `about ${s} s left` : `about ${Math.round(s / 60)} min left`, ldD: 'Building the charts…',
@@ -513,6 +517,15 @@ function picker(B, D, k, sel, set) {
   });
 }
 const RUN = 'sweep_run', ended = B => { if (A.LS.get(RUN, null) === B.id) A.LS.set(RUN, null); };
+// what to remember in a slow sweep: the phone's own setting (Android) and the cores of the app
+let phOk = false; const phone = () => { try { const [m, v] = AndroidApp.perfInfo().split('|'); return v === '1' || phOk && v !== '0' ? null : { sam: m === 'samsung' }; } catch (e) { return null; } };
+function remind(s, cores, draw) {
+  const X = t(), P = phone(), go = f => () => { f(); remind(s, cores, draw); }, b = [];
+  if (P) b.push([X.phOpen, () => AndroidApp.openPerf()], [X.phOk, go(() => { phOk = true; })]);
+  if (cores()) b.push([X.turnOn, go(cores(true))]);
+  draw(!b.length ? '' : P ? (P.sam ? s ? X.phSE(s) : X.phS : s ? X.poSE(s) : X.poS) + (P.sam ? '\n' + X.phH : '') : s ? X.slowE(s) : X.slow, b);
+}
+const btns = (el, b) => b.forEach(([l, f], i) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn' + (i ? '' : ' pri'); x.textContent = l; x.onclick = f; el.append(x); });
 function say(body, txt, btn, fn) { const st = body.querySelector('#swst'); st.hidden = false; st.innerHTML = `<span></span><button type="button" class="btn">${A.esc(btn)}</button>`; st.firstChild.textContent = txt; st.lastChild.onclick = fn; return st; }
 function hold(B, C, body, txt) {
   runId++; if (disarm) disarm(); loading(null); body.querySelector('#swres').innerHTML = ''; A.calc().charts = []; const st = say(body, txt, t().go, () => run(B, C, body)), o = before(B, C);
@@ -525,7 +538,7 @@ function loading(stop, ttl) {
   const X = t(), d = document.createElement('div'); ttl = ttl || X.ld; d.id = 'swload'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', ttl);
   d.innerHTML = `<div class="swlb"><i class="swsp"></i><b>${A.esc(ttl)}</b><div class="swpb" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="swpt"><strong></strong><span></span></div><div class="swrm" role="status"></div><button type="button" class="btn">${A.esc(X.stop)}</button></div>`;
   d.lastChild.lastChild.onclick = () => stop(); document.body.appendChild(d);
-  return { tip(txt, btn, fn) { const r = d.querySelector('.swrm'); r.innerHTML = '<p></p><button type="button" class="btn pri"></button>'; r.firstChild.textContent = txt; r.lastChild.textContent = btn; r.lastChild.onclick = () => { r.innerHTML = ''; fn(); }; }, set(f, txt) { const p = Math.floor(100 * f); d.querySelector('.swpb').setAttribute('aria-valuenow', p); d.querySelector('.swpb i').style.width = 100 * f + '%'; d.querySelector('strong').textContent = p + '%'; d.querySelector('.swpt span').textContent = txt; } };
+  return { tip(txt, b) { const r = d.querySelector('.swrm'); r.innerHTML = ''; if (!txt) return; for (const l of txt.split('\n')) { const p = document.createElement('p'); p.textContent = l; r.append(p); } btns(r, b); }, set(f, txt) { const p = Math.floor(100 * f); d.querySelector('.swpb').setAttribute('aria-valuenow', p); d.querySelector('.swpb i').style.width = 100 * f + '%'; d.querySelector('strong').textContent = p + '%'; d.querySelector('.swpt span').textContent = txt; } };
 }
 // ---- enhanced processing: a copy of the calculator in each core, and each one calculates some of the points
 const SLOW = 3000, CORES = typeof Worker === 'undefined' || typeof Blob === 'undefined' ? 0 : Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
@@ -610,17 +623,17 @@ function run(B, C, body) {
     setTimeout(() => { if (id !== runId) return; if (full()) { fail(); return; } if (!away()) A.LS.set(okKey(B), pack(C)); ended(B); }, C.lv ? 1500 : 400);
   };
   // the points still to calculate, in stretches: this page takes them, or the other cores when the enhanced processing is on
-  let q = [[0, R.main]], done = 0, pool = null, tip = false; const wasOff = !isFast();
+  let q = [[0, R.main]], done = 0, pool = null, tip = false;
   const show = el => {
     if (!box && (done < R.n ? el > 250 : R.n > 20000)) box = loading(() => { if (pool) pool.stop(); ended(B); hold(B, C, body, t().stopped); });
     if (box) box.set(done / R.n, t().ldP(big(done), big(R.n)) + (pool ? ' · ' + t().cores(pool.n) : '') + (el > 1500 && done < R.n ? ' · ' + t().ldT(Math.max(1, Math.ceil((performance.now() - t2) * (R.n - done) / Math.max(1, done - d2) / 1000))) : ''));
-    if (box && !pool && !tip && el > SLOW && canFast() && !isFast()) { tip = true; box.tip(t().slow, t().turnOn, () => { turnOn(body); if (id === runId && !pool) share(); }); }
+    if (box && !tip && el > SLOW) { tip = true; remind(0, on => on ? () => { turnOn(body); if (id === runId && !pool) share(); } : !pool && canFast() && !isFast(), box.tip); }
   };
   let t2 = t1, d2 = 0;   // the time left follows the pace since the way of calculating changed
   const gone = () => { if (id === runId && !away()) return false; if (pool) { pool.stop(); pool = null; } if (id === runId) { loading(null); ended(B); } return true; };
   const last = () => {
     try { for (let k = R.main; k < R.n; k++) R.job(k); } catch (e) { fail(); return; } finally { B.calc(); }
-    done = R.n; const el = performance.now() - t1; show(el); const fin = () => { end(); if (id === runId && !away() && wasOff && !isFast() && el > SLOW && canFast()) say(body, t().slowE(big(Math.round(el / 1000))), t().turnOn, () => { turnOn(body); st.hidden = true; }); };
+    done = R.n; const el = performance.now() - t1; show(el); const fin = () => { end(); if (id === runId && !away() && el > SLOW) remind(big(Math.round(el / 1000)), on => on ? () => turnOn(body) : canFast() && !isFast(), (txt, b) => { st.hidden = !txt; st.innerHTML = ''; if (txt) { const p = document.createElement('span'); p.textContent = txt.replace('\n', ' '); st.append(p); btns(st, b); } }); };
     if (box) { box.set(1, t().ldD); setTimeout(fin, 60); } else fin();   // the time for the screen to show the message
   };
   const step = () => {

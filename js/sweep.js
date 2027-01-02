@@ -102,22 +102,26 @@ function fmtUnit(B, nf) {
   if (m[2]) return '%' + m[3].trim(); if (!m[1]) return A.fmtLit(B, nf) || m[3].trim();
   const si = A.NUM.siOf(m[3]); return si && si.exp === 3 * m[1].length ? si.base + (si.den || '') : '';
 }
+// a part already picked by the user ("Escolha o valor real", "R_f usado", "adotado (0 = automático)") is not a parameter to sweep, and the
+// calculated value rounded to a series is not a result to watch
+const PICKED = /^(escolha o valor|choose the actual)|\b[RC]_f (usado|used)|(adotad|adopted).*\(0 =|^R_E used \(0 =/i;
+const ROUNDED = /→\s*E\d\d|\b(comercial|commercial)\b|\b(valor|série|arredondado|value|series|rounded to)\b.*\bE(12|24|96)\b|\bE(12|24|96) (value|series)\b/i;
 // ---- everything that can be varied or watched, in the order of the tabs
 function collect(B) {
-  const T = [], I = new Map(), O = new Map(), g = A.guideOf(B);
+  const T = [], I = new Map(), O = new Map(), g = A.guideOf(B), prs = new Set(pairsOf(B).map(p => p.inp.id));
   B.meta.sheets.forEach((sh, s) => {
     if (sh.state !== 'visible' || sh.virt || !A.tabShown(B, s) || (g && g.s === s)) return;
-    let sec = { tab: sh.name, sec: '', it: [] }, last = ''; T.push(sec);
+    let sec = { tab: sh.name, sec: '', it: [] }; T.push(sec);
     const add = (c, lab, u) => {
       lab = A.fixTxt(B, String(lab || '')).replace(/^[►▶▸→]\s*/, '').replace(/\s+/g, ' ').replace(/\s*[:=]\s*$/, '').trim(); if (!lab) return;
       const o = { id: c.id, lab, nf: c.nf, u: '', c, where: [sec.tab, sec.sec].filter(Boolean).join(' · ') };
       if (c.inp) {
-        if (A.isVarSel(B, c) || !A.STO.nameAt(B.id, c.id)) return;
+        if (prs.has(c.id) || PICKED.test(lab) || A.isVarSel(B, c) || !A.STO.nameAt(B.id, c.id)) return;
         o.k = c.dv ? 'list' : A.isNumCell(B, c) ? 'num' : ''; if (!o.k) return;
         const f = A.STO.field(B.id, c.id); o.r = f && f.r; o.u = f && f.u && f.u !== '%%' ? f.u : String(u || '').trim() || fmtUnit(B, c.nf);
         I.set(c.id, o);
       } else {
-        if (!c.f) return;
+        if (!c.f || ROUNDED.test(lab)) return;
         const v = B.v(c.id); if (v && typeof v === 'object' && 're' in v) return;   // complex numbers: helper cells of Laplace
         o.k = typeof v === 'string' ? 'txt' : 'num'; if (o.k === 'txt' && (!v.trim() || v.length > 40)) return;
         o.u = String(u || '').trim() || fmtUnit(B, c.nf); O.set(c.id, o);
@@ -128,10 +132,10 @@ function collect(B) {
       sec.it.push(o);
     };
     for (const b of A.analyze(B, s)) {
-      if (b.type === 'text' && b.isHdr) { sec = { tab: sh.name, sec: A.fixTxt(B, b.txt).trim(), it: [] }; T.push(sec); last = ''; continue; }
+      if (b.type === 'text' && b.isHdr) { sec = { tab: sh.name, sec: A.fixTxt(B, b.txt).trim(), it: [] }; T.push(sec); continue; }
       if (b.type === 'item' && b.seg.vals.length) {
         const v = b.seg.vals[0], su = A.segUnit(B, b.seg);
-        add(v, v.inp && last && /^(escolha o valor real|choose the actual value)/i.test(su.lab.trim()) ? last + ' — ' + su.lab : su.lab, su.unit); last = v.inp ? '' : su.lab;
+        add(v, su.lab, su.unit);
       }
       if (b.type !== 'table' || b.aux) continue;
       const hd = {}, all = sg => [sg.label, ...sg.vals, ...sg.units, ...sg.notes, ...sg.texts].filter(Boolean);

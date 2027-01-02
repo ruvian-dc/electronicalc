@@ -166,6 +166,9 @@ async function getBook(id, L) {
   // transistor amplifiers: the circuit with the transistor replaced by its model (js/model.js); pushed last so the saved index of the other tabs stays valid
   if (MODEL.has(id) && !B.meta.sheets.some(x => x.virt === 'model'))
     B.meta.sheets.push({ name: L === 'pt' ? 'Modelo' : 'Model', state: 'visible', virt: 'model', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
+  // circuits that amplify: what a sine wave looks like at the output (js/wave.js); after the others for the same reason
+  if (WAVE.has(id) && !B.meta.sheets.some(x => x.virt === 'wave'))
+    B.meta.sheets.push({ name: WAVE.name(L), state: 'visible', virt: 'wave', nr: 0, nc: 0, cells: [], merges: [], hc: [], hr: [], cw: {}, dv: [], cf: [], cm: {} });
   // current mirrors: the Constants tab keeps the E24/E96 tables the formulas read, but they are not worth showing
   if (id === 'mirror') for (const sh of B.meta.sheets) {
     const h = sh.cells.find(c => typeof c[4] === 'string' && /^(Séries comerciais|Commercial series)/.test(c[4]));
@@ -1395,10 +1398,15 @@ async function showCalc(id, s, gridMode) {
   try { B = await getBook(id, lang); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const visible = B.meta.sheets.map((x, i) => [x, i]).filter(([x, i]) => x.state === 'visible' && tabShown(B, i));
   { // the circuit tab goes right before the first tab with inputs
-    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep' && x.virt !== 'model');
+    const k = visible.findIndex(([x]) => x.virt && x.virt !== 'sweep' && x.virt !== 'model' && x.virt !== 'wave');
     if (k >= 0) { const [v] = visible.splice(k, 1); const at = visible.findIndex(([x]) => x.cells.some(c => c[5] === 1)); visible.splice(at < 0 ? visible.length : at, 0, v); }
     const mk = visible.findIndex(([x]) => x.virt === 'model');   // the model right after the circuit
     if (mk >= 0) { const [v] = visible.splice(mk, 1); visible.splice(visible.findIndex(([x]) => x.virt === 'img') + 1, 0, v); }
+    const wk = visible.findIndex(([x]) => x.virt === 'wave');   // the waveform after the model, or after the circuit, or after the first tab with inputs
+    if (wk >= 0) {
+      const [v] = visible.splice(wk, 1), f = k => visible.findIndex(([x]) => x.virt === k), at = Math.max(f('model'), f('img'));
+      visible.splice((at >= 0 ? at : visible.findIndex(([x]) => x.cells.some(c => c[5] === 1))) + 1, 0, v);
+    }
     const g = guideOf(B), gk = g ? visible.findIndex(([, i]) => i === g.s) : -1;   // and the guide right before the tab it fills in
     if (gk >= 0) { const [v] = visible.splice(gk, 1); visible.splice(visible.findIndex(([, i]) => i === g.main), 0, v); }
   }
@@ -2173,6 +2181,7 @@ function renderSheet() {
     else { body.innerHTML = ''; loadCirc().then(() => { if (calc && calc.B === B && calc.s === s && document.contains(body)) renderSheet(); }, () => {}); }
     refreshDev(B); return;
   }
+  if (B.meta.sheets[s].virt === 'wave') { $('#keys').hidden = true; WAVE.render(B, body); refreshDev(B); return; }
   if (B.meta.sheets[s].virt === 'sweep') { $('#keys').hidden = true; SWEEP.render(B, body); refreshDev(B); return; }
   if (calc.grid) { $('#keys').hidden = true; body.innerHTML = renderGrid(B, s); bindInputs(body); refresh(); return; }
   const blocks = analyze(B, s);
@@ -3207,7 +3216,7 @@ function reportHtml(B, name, notes) {
   let body = '';
   for (const s of sheets) {
     const sh = B.meta.sheets[s];
-    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'model' ? reportCirc(B, true) : sh.virt === 'viz' ? reportViz(B) : sh.virt === 'sweep' ? SWEEP.report(B) : reportSheet(B, s);
+    const h = sh.virt === 'img' ? reportCirc(B) : sh.virt === 'model' ? reportCirc(B, true) : sh.virt === 'viz' ? reportViz(B) : sh.virt === 'sweep' ? SWEEP.report(B) : sh.virt === 'wave' ? WAVE.report(B) : reportSheet(B, s);
     if (h) body += `<h2>${esc(sh.name)}</h2>${h}`;
   }
   const url = REP_URL + projectCode(B, name);
@@ -3284,6 +3293,7 @@ const APPVER = (AND && AND.version) ? AND.version() : (window.ELC_VER || '1.8.3'
 if (!history.state) history.replaceState({ d: 0 }, '');
 PROJ.init({ LS, STO, $, esc, icon, IC, itemOf, openSheet, closeSheet, afterSheet, toast, replaceRoute, applyState, stateOf, T, lang: () => lang, calc: () => calc });
 MODEL.init({ LS, engVal, circOp, cell: (B, r, c) => B.v(XL.cid(2, r, c)), num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
+WAVE.init({ LS, NUM, engVal, esc, toast, num: (v, l) => String(+v.toPrecision(3)).replace('.', l === 'pt' ? ',' : '.') });
 SWEEP.init({ printSweep, nameOf: B => itemOf(B.id)[lang], stat: (B, c, v) => typeof v === 'string' ? statusClass(fixTxt(B, v), cellLabel(B, c)) : null, LS, STO, NUM, ESER, esc, icon, IC, toast, openSheet, closeSheet, sheetOpen: () => !!openSheet.open, srcOf: B => regs[B.key], analyze, segUnit, textOf, fixTxt, fmtLit, isPct, isNumCell, isVarSel, dvOpts, rowShown, tabShown, guideOf, devPairs, autoKeysWide, plainLab, mathLab, collSet, toggleColl,
   dark: () => document.documentElement.classList.contains('dark'), lang: () => lang, calc: () => calc });
 PARTS.init({ XL, NUM, LS, icon, esc, mathLab, plainLab, openSheet, afterSheet, toast, refresh, dvOpts, varOf, guideOf, guideUsed, put: guidePut, autoOpt: v => T('autoOpt')(v), get lang() { return lang; }, get calc() { return calc; } });

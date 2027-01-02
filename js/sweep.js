@@ -744,5 +744,5 @@ function img(d) {
     return `<img src="${ch.cv.toDataURL('image/png')}" alt="">${l ? `<div class="rleg">${l}</div>` : ''}`;
   } finally { host.remove(); }
 }
-return { team, need, init(a) { A = a; dead = A.LS.get(RUN, null); }, render, report, collect, load, plan, charts, concl, book, table, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt, cancel: () => { if (!stopNow) return false; stopNow(); return true; } };
+return { img, team, need, init(a) { A = a; dead = A.LS.get(RUN, null); }, render, report, collect, load, plan, charts, concl, book, table, evalAt, pairsOf, fresh, name: L => TX[L].tab, virt, cancel: () => { if (!stopNow) return false; stopNow(); return true; } };
 })();

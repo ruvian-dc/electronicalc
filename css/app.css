@@ -393,6 +393,26 @@ button.addpt.rm { border-color: var(--line); color: var(--fg2, inherit); }
 :root.dark .mdl .c { color: #ffc94d; } :root.dark .mdl .d { color: #7ee08a; } :root.dark .mdl .r { color: #b9a2ff; }
 .mdl ul { margin: 10px 0 0; padding-left: 20px; } .mdl li { margin: 5px 0; }
 .mdl sub { line-height: 0; }
+/* "Forma de onda" tab: output of the circuit for a sine wave at the input */
+.wv { padding: 12px 14px 24px; }
+.wv .wvs { margin: 0 0 10px; }
+.wvc { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.wvf { display: flex; flex-wrap: wrap; gap: 10px; }
+.wvf label { flex: 1 1 150px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.wvf em { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-style: normal; }
+.wvf .inp { flex: 1; min-width: 0; } .wvf em i { font-style: normal; min-width: 30px; color: var(--fg); }
+.wvr { width: 100%; height: 36px; margin: 6px 0 2px; accent-color: var(--acc); touch-action: pan-y; }
+.wvq { display: flex; flex-wrap: wrap; gap: 8px; }
+.wvq button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; }
+.wvq button.on { border-color: var(--acc); background: var(--chip); color: var(--acc); } .wvq button:disabled { opacity: .45; }
+.wvc small { display: block; margin-top: 8px; color: var(--mute); }
+.wvg { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.wvv { margin: 12px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 5px solid #2e7d32; background: var(--card); line-height: 1.45; }
+.wvv.bad { border-left-color: #c62828; } .wvv p { margin: 6px 0 0; }
+.wvt { width: 100%; border-collapse: collapse; font-size: 14px; }
+.wvt th, .wvt td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.wvt th { font-weight: 500; color: var(--mute); width: 46%; } .wvt td { font-weight: 600; }
+.wvn { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; font-size: 14px; } .wvn li { margin: 6px 0; }
 /* NPN ↔ PNP switch above an amplifier drawing */
 .circ .pnpsw { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 22px; margin: 10px 0 -4px; font-size: .86em; color: var(--mute); }
 .circ .pnpsw .swg { display: inline-flex; align-items: center; gap: 8px; }
